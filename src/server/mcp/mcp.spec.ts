@@ -198,7 +198,7 @@ describe('MCP auth boundary', () => {
 });
 
 describe('MCP tool discovery', () => {
-  it('lists all nine tools, none accepting a project-selecting argument', async () => {
+  it('lists all ten tools, none accepting a project-selecting argument', async () => {
     const cms = await getCmsRuntime();
     const project = await createProject(cms, {
       name: 'Volt UI',
@@ -224,6 +224,7 @@ describe('MCP tool discovery', () => {
       'list_catalogs',
       'rename_translation',
       'set_translation',
+      'set_translations',
     ]);
 
     for (const tool of tools) {
@@ -470,6 +471,102 @@ describe('MCP get_translation / set_translation', () => {
     expect(catalog.content).toEqual({
       nav: { home: 'Home', changelog: 'Changelog' },
     });
+  });
+
+  it('set_translations saves many keys in many locales, each with its own result', async () => {
+    const cms = await getCmsRuntime();
+    const project = await createProject(cms, {
+      name: 'Volt UI',
+      slug: 'volt-ui-batch',
+      sourceLocale: 'en',
+      locales: ['en', 'es', 'uk', 'fr'],
+    });
+    await saveCatalog(cms, project.slug, 'en', { nav: { home: 'Home' } });
+    await saveCatalog(cms, project.slug, 'es', { nav: { home: 'Inicio' } });
+    await saveCatalog(cms, project.slug, 'fr', { nav: { home: 'Accueil' } });
+    const { secret } = await createProjectToken(cms, project, {
+      name: 'Agent',
+      scopes: ['catalog:write'],
+    });
+    const client = await connectClient(secret);
+    const en = await currentRevision(client, 'en', 'nav.home');
+    const fr = await currentRevision(client, 'fr', 'nav.home');
+
+    const result = (await client.callTool({
+      name: 'set_translations',
+      arguments: {
+        locales: {
+          en: {
+            expectedRevision: en,
+            values: { 'nav.docs': 'Docs', 'footer.legal': 'Legal' },
+          },
+          es: { expectedRevision: 'stale', values: { 'nav.docs': 'Guías' } },
+          uk: { values: { 'nav.docs': 'Документація' } },
+          fr: {
+            expectedRevision: fr,
+            values: { 'nav.docs': 'Guides', 'nav.home.title': 'Non' },
+          },
+          de: { values: { 'nav.docs': 'Doku' } },
+        },
+      },
+    })) as CallToolResult;
+
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)['results']).toMatchObject([
+      { locale: 'en', status: 'saved', keys: 2 },
+      {
+        locale: 'es',
+        status: 'failed',
+        error: {
+          code: 'CATALOG_REVISION_CONFLICT',
+          currentRevision: (await getCatalog(cms, project, 'es')).revision,
+        },
+      },
+      { locale: 'uk', status: 'saved', keys: 1 },
+      {
+        locale: 'fr',
+        status: 'failed',
+        error: { code: 'INVALID_TRANSLATION_KEY' },
+      },
+      {
+        locale: 'de',
+        status: 'failed',
+        error: { code: 'LOCALE_NOT_CONFIGURED' },
+      },
+    ]);
+
+    const contentOf = async (locale: string) =>
+      (await getCatalog(cms, project, locale)).content;
+    expect(await contentOf('en')).toEqual({
+      nav: { home: 'Home', docs: 'Docs' },
+      footer: { legal: 'Legal' },
+    });
+    expect(await contentOf('es')).toEqual({ nav: { home: 'Inicio' } });
+    expect(await contentOf('uk')).toEqual({ nav: { docs: 'Документація' } });
+    expect(await contentOf('fr')).toEqual({ nav: { home: 'Accueil' } });
+  });
+
+  it('set_translations needs write access', async () => {
+    const cms = await getCmsRuntime();
+    const project = await createProject(cms, {
+      name: 'Volt UI',
+      slug: 'volt-ui-batch-read',
+      sourceLocale: 'en',
+      locales: ['en'],
+    });
+    const { secret } = await createProjectToken(cms, project, {
+      name: 'Agent',
+      scopes: ['catalog:read'],
+    });
+    const client = await connectClient(secret);
+
+    const result = (await client.callTool({
+      name: 'set_translations',
+      arguments: { locales: { en: { values: { a: 'A' } } } },
+    })) as CallToolResult;
+
+    expect(result.isError).toBe(true);
+    expect(textOf(result)['code']).toBe('INVALID_SCOPE');
   });
 
   it('safely creates the catalog for a configured locale with no catalog yet', async () => {

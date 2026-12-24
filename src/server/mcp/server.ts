@@ -10,6 +10,7 @@ import { registerGetTranslationTool } from './tools/get-translation';
 import { registerListCatalogsTool } from './tools/list-catalogs';
 import { registerRenameTranslationTool } from './tools/rename-translation';
 import { registerSetTranslationTool } from './tools/set-translation';
+import { registerSetTranslationsTool } from './tools/set-translations';
 
 export type McpServerHooks = {
   /**
@@ -38,6 +39,7 @@ export function createProjectMcpServer(
   registerGetCatalogTool(server, machine);
   registerGetTranslationTool(server, machine);
   registerSetTranslationTool(server, machine, hooks);
+  registerSetTranslationsTool(server, machine, hooks);
   registerRenameTranslationTool(server, machine, hooks);
   registerDeleteTranslationTool(server, machine, hooks);
   registerAnalyzeTranslationsTool(server, machine);

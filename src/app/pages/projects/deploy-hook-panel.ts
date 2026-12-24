@@ -259,8 +259,8 @@ type TestState =
           }}
         </h2>
         <p uiDrawerDescription class="mt-2">
-          Glossa sends one POST to this URL after each translation change, so
-          your static site rebuilds with the new content.
+          Glossa sends a POST to this URL about 20 seconds after the last
+          translation change, so your static site rebuilds with the new content.
         </p>
 
         <form

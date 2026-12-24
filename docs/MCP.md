@@ -52,6 +52,7 @@ Reuses the Machine API's two scopes — no new ones for MCP:
 | `get_delivery_urls`    | `catalog:read`  |
 | `analyze_translations` | `catalog:read`  |
 | `set_translation`      | `catalog:write` |
+| `set_translations`     | `catalog:write` |
 | `rename_translation`   | `catalog:write` |
 | `delete_translation`   | `catalog:write` |
 
@@ -120,6 +121,41 @@ reformatted by Glossa. `expectedRevision` is the concurrency guard:
 
 A stale write leaves the newer content untouched — re-read and retry deliberately, the same
 contract as the Machine API's `412`.
+
+### `set_translations`
+
+Many keys, in one or more locales, in one call. Prefer it over repeated `set_translation` calls.
+
+```json
+{
+  "locales": {
+    "en": {
+      "expectedRevision": "...",
+      "values": { "nav.home": "Home", "nav.docs": "Docs" }
+    },
+    "es": { "expectedRevision": "...", "values": { "nav.home": "Inicio" } }
+  }
+}
+```
+
+Each locale stands alone, with the same revision rule as `set_translation`: all of its keys are
+saved or none are, and a refused locale does not block the others. Always read `results`:
+
+```json
+{
+  "results": [
+    { "locale": "en", "status": "saved", "revision": "...", "keys": 2 },
+    {
+      "locale": "es",
+      "status": "failed",
+      "error": { "code": "CATALOG_REVISION_CONFLICT", "currentRevision": "..." }
+    }
+  ]
+}
+```
+
+The call is a tool error only when no locale was saved. For a conflict, re-read that locale and
+retry only it.
 
 ### `rename_translation`
 
@@ -268,9 +304,10 @@ again after the token is first created.
 
 ## Static-site rebuilds
 
-When `set_translation`, `rename_translation` or `delete_translation` succeeds, it schedules the
+When `set_translation`, `set_translations`, `rename_translation` or `delete_translation` succeeds, it schedules the
 project's static-site deploy hook **once** in the background, if one is configured and enabled.
-A rename across every locale is still one build. Read tools, `analyze_translations`, and any
+A rename across every locale is still one build, and changes less than 20 seconds apart share one.
+Read tools, `analyze_translations`, and any
 refused call (revision conflict, key collision, missing scope) schedule nothing. The tools do not
 know about deploy hooks: the per-request server receives one `onProjectChanged` callback. MCP
 cannot view or configure the hook, and the hook URL never appears in any tool result. See
