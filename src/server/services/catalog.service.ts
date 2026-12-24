@@ -11,7 +11,7 @@ import {
   validateCatalogContent,
   type CatalogRecord,
 } from '../domain/catalog';
-import { getProjectBySlug } from './project.service';
+import { resolveProject, type ProjectRef } from './project.service';
 
 const CATALOGS_COLLECTION = 'catalogs';
 type CatalogDocument = CollectionDocument<typeof catalogsCollection>;
@@ -68,9 +68,9 @@ export type CatalogWritePrecondition = {
 
 export async function listCatalogs(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
 ): Promise<CatalogRecord[]> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
 
   const page = await cms.find({
     collection: CATALOGS_COLLECTION,
@@ -87,10 +87,10 @@ export async function listCatalogs(
 
 export async function getCatalog(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   locale: string,
 ): Promise<CatalogRecord> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
 
   const record = await findCatalog(cms, project.id, locale);
@@ -104,11 +104,11 @@ export async function getCatalog(
 
 export async function saveCatalog(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   locale: string,
   content: unknown,
 ): Promise<CatalogRecord> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
 
   const existing = await findCatalog(cms, project.id, locale);
@@ -127,12 +127,12 @@ export async function saveCatalog(
  */
 export async function saveCatalogWithPrecondition(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   locale: string,
   content: unknown,
   precondition: CatalogWritePrecondition,
 ): Promise<CatalogRecord> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
 
   const existing = await findCatalog(cms, project.id, locale);
@@ -158,10 +158,10 @@ export async function saveCatalogWithPrecondition(
 
 export async function deleteCatalog(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   locale: string,
 ): Promise<CatalogRecord> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
 
   const existing = await findCatalog(cms, project.id, locale);

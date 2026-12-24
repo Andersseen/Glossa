@@ -23,7 +23,7 @@ export function registerAnalyzeTranslationsTool(
 
         const { analysis } = await getTranslationAnalysis(
           machine.cms,
-          machine.project.slug,
+          machine.project,
         );
 
         return {

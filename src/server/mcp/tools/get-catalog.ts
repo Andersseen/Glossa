@@ -29,11 +29,7 @@ export function registerGetCatalogTool(
           throw new McpScopeError('Token lacks the catalog:read scope.');
         }
 
-        const catalog = await getCatalog(
-          machine.cms,
-          machine.project.slug,
-          locale,
-        );
+        const catalog = await getCatalog(machine.cms, machine.project, locale);
 
         return {
           content: [

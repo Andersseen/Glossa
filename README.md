@@ -326,12 +326,22 @@ Do not commit Cloudflare secrets. Use dashboard configuration or `.dev.vars` loc
 
 `.github/workflows/deploy.yml` deploys to Cloudflare Pages on every push to `main` (and on
 manual dispatch): it runs `pnpm check`, then `pnpm build:cf`, then
-`wrangler pages deploy dist/analog/public`. There is no D1 migration step — ForgeCMS syncs
-the schema itself through `runtime.syncSchema()`.
+`pnpm schema:sync --remote`, then `wrangler pages deploy dist/analog/public`.
 
-`pnpm deploy:cf` runs that same build-then-deploy locally (`wrangler` reads its own login,
-not `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` — run `pnpm exec wrangler login` once if
-you have not already). Useful for a first deploy before CI credentials exist, or to ship
+**Database schema.** Requests never create or inspect tables; `pnpm schema:sync` does, before the
+code that needs them is published. It applies additive changes only (new tables, columns and
+indexes), which the version still online ignores. A change that needs a migration, or a token
+without D1 access, stops the deploy with nothing written and the current version still online.
+
+| Where                       | How the schema gets there                                                |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `pnpm dev`, unit tests, e2e | In-memory store; nothing to run                                          |
+| `pnpm preview:cf`           | Runs `pnpm schema:sync --local` first                                    |
+| Production                  | The deploy workflow. `pnpm schema:sync --remote --check` only reports it |
+
+`pnpm deploy:cf` runs that same sequence locally. `wrangler` reads its own login (run
+`pnpm exec wrangler login` once), but the schema step needs `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` exported. Useful for a first deploy before CI credentials exist, or to ship
 without waiting on a push to `main`. Named `deploy:cf` rather than `deploy`: pnpm reserves
 the bare `deploy` command for workspace package deploys and would otherwise shadow it.
 
@@ -344,7 +354,8 @@ One-time setup before the first deploy:
 3. Create the Pages project (named `glossa`, matching `wrangler.jsonc`) and bind `DB` to
    that D1 database in its settings.
 4. Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub repository secrets,
-   visible to the `production` environment. The token needs Pages edit and D1 access.
+   visible to the `production` environment. The token needs the
+   "Cloudflare Pages: Edit" and "D1: Edit" permissions.
 5. On the Pages project, set `DEV_AUTH_ISSUER`, `DEV_AUTH_CLIENT_ID`, and
    `DEV_AUTH_REDIRECT_URI` as variables, and `DEV_AUTH_CLIENT_SECRET` plus `AUTH_SECRET` as
    **secrets** (never committed). The redirect URI must match the one registered at DevAuth

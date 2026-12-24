@@ -166,7 +166,7 @@ export async function commitCatalogImport(
     try {
       const catalog = await saveCatalogWithPrecondition(
         cms,
-        project.slug,
+        project,
         item.locale,
         item.content,
         item.precondition,
@@ -331,7 +331,7 @@ async function findExistingCatalog(
   locale: string,
 ) {
   try {
-    return await getCatalog(cms, project.slug, locale);
+    return await getCatalog(cms, project, locale);
   } catch (error) {
     if (error instanceof CatalogNotFoundError) {
       return null;

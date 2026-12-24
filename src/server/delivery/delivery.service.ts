@@ -44,7 +44,7 @@ export async function getPublicManifest(
     throw new DeliveryDisabledError();
   }
 
-  const catalogs = await listCatalogs(cms, projectSlug);
+  const catalogs = await listCatalogs(cms, project);
   const catalogsByLocale: PublicManifest['catalogs'] = {};
 
   for (const catalog of catalogs) {
@@ -76,5 +76,5 @@ export async function getPublicCatalog(
     throw new DeliveryDisabledError();
   }
 
-  return getCatalog(cms, projectSlug, locale);
+  return getCatalog(cms, project, locale);
 }

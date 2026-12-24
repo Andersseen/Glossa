@@ -60,7 +60,7 @@ export function registerSetTranslationTool(
 
         const catalog = await saveCatalogWithPrecondition(
           machine.cms,
-          machine.project.slug,
+          machine.project,
           locale,
           nextContent,
           { ifMatch: expectedRevision },
@@ -93,11 +93,7 @@ async function readExistingContent(
   locale: string,
 ): Promise<CatalogContent> {
   try {
-    const existing = await getCatalog(
-      machine.cms,
-      machine.project.slug,
-      locale,
-    );
+    const existing = await getCatalog(machine.cms, machine.project, locale);
     return existing.content;
   } catch (error) {
     if (error instanceof CatalogNotFoundError) {
