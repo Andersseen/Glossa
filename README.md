@@ -88,6 +88,10 @@ write, so an edit is visible to the machine API, MCP, and public delivery immedi
 publish step. MessageFormat syntax (`{$count :number}`, `{$year :number useGrouping=never}`)
 is stored exactly as typed and never reformatted.
 
+The per-locale **raw JSON editor** (`/projects/:slug/catalogs/:locale`) is still there,
+clearly marked as advanced — for bulk edits, cleanup, and anything the key-centric workspace
+deliberately does not cover.
+
 ### Exporting catalogs
 
 - **Overview → Export project** downloads `<project>.json`: the project settings and every catalog.
@@ -96,10 +100,6 @@ is stored exactly as typed and never reformatted.
 
 Both come from `GET /api/projects/:slug/export` (`?locale=es` for one locale) and need any signed-in
 role.
-
-The per-locale **raw JSON editor** (`/projects/:slug/catalogs/:locale`) is still there,
-clearly marked as advanced — for bulk edits, cleanup, and anything the key-centric workspace
-deliberately does not cover.
 
 The Translations tab also supports **create, edit, rename and delete** — the full lifecycle of
 a key — without ever opening JSON. **Rename key** and **Delete key** on the selected key act on
