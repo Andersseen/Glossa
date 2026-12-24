@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,11 +9,17 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
+  afterNextRender,
+  ElementRef,
+  Injector,
   type OnInit,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../../i18n/api-error';
+import { i18n } from '../../../i18n/i18n';
 import { watchUnsavedChanges } from '../../../layout/unsaved-changes';
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
@@ -40,13 +47,19 @@ type KeyGroup = {
   entries: TranslationEntry[];
 };
 
+/** Same breakpoint as the `lg:` grid in the template. */
+const TWO_COLUMNS_QUERY = '(min-width: 64rem)';
+
 const FILTER_BASE =
   'rounded-md px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
-const FILTERS: { value: TranslationFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'missing', label: 'Missing' },
-  { value: 'complete', label: 'Complete' },
+const FILTERS: {
+  value: TranslationFilter;
+  label: 'workspace.all' | 'common.missing' | 'common.complete';
+}[] = [
+  { value: 'all', label: 'workspace.all' },
+  { value: 'missing', label: 'common.missing' },
+  { value: 'complete', label: 'common.complete' },
 ];
 
 @Component({
@@ -68,7 +81,7 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loading()) {
-      <div class="grid gap-4" aria-label="Loading translations">
+      <div class="grid gap-4" [attr.aria-label]="t('workspace.loading')">
         <ui-skeleton width="18rem" height="1.25rem" />
         <ui-skeleton width="100%" height="2.5rem" />
         <ui-skeleton width="100%" height="18rem" />
@@ -77,7 +90,7 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
       <div class="grid justify-items-start gap-3">
         <ui-error>{{ loadError() }}</ui-error>
         <ui-button type="button" variant="outline" (click)="reload()">
-          Try again
+          {{ t('common.tryAgain') }}
         </ui-button>
       </div>
     } @else if (project(); as project) {
@@ -85,12 +98,14 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
         <div class="flex flex-wrap items-end justify-between gap-4">
           <dl class="flex flex-wrap items-baseline gap-x-8 gap-y-2">
             <div>
-              <dt class="text-muted-foreground text-xs font-medium">Keys</dt>
+              <dt class="text-muted-foreground text-xs font-medium">
+                {{ t('import.keys') }}
+              </dt>
               <dd class="text-lg font-semibold">{{ summary().totalKeys }}</dd>
             </div>
             <div>
               <dt class="text-muted-foreground text-xs font-medium">
-                Complete
+                {{ t('common.complete') }}
               </dt>
               <dd class="text-lg font-semibold">
                 {{ summary().completeKeys }}
@@ -98,7 +113,7 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
             </div>
             <div>
               <dt class="text-muted-foreground text-xs font-medium">
-                Missing translations
+                {{ t('workspace.missingTranslations') }}
               </dt>
               <dd class="text-lg font-semibold">
                 {{ summary().missingKeys }}
@@ -119,21 +134,21 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
         <div class="flex flex-wrap items-end gap-4">
           <ui-form-field class="max-w-sm min-w-[14rem] flex-1">
             <ui-label class="sr-only" htmlFor="translation-search">
-              Search translations
+              {{ t('workspace.search') }}
             </ui-label>
             <ui-input
               id="translation-search"
               type="search"
               [value]="search()"
               (valueChange)="search.set($event)"
-              placeholder="Search translations..."
+              [placeholder]="t('workspace.searchPlaceholder')"
             />
           </ui-form-field>
 
           <div
             class="border-input inline-flex items-center gap-1 rounded-lg border p-1"
             role="group"
-            aria-label="Filter translations"
+            [attr.aria-label]="t('workspace.filter')"
           >
             @for (option of filters; track option.value) {
               <button
@@ -142,7 +157,7 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
                 (click)="filter.set(option.value)"
                 [class]="filterClass(option.value)"
               >
-                {{ option.label }}
+                {{ t(option.label) }}
               </button>
             }
           </div>
@@ -150,8 +165,11 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
 
         @if (targetOnlyNotes().length > 0) {
           <p class="text-muted-foreground text-xs">
-            {{ targetOnlyNotes().join(' · ') }}. These stay stored and can be
-            edited in the
+            {{
+              t('workspace.targetOnlyHint', {
+                notes: targetOnlyNotes().join(' · '),
+              })
+            }}
             <a
               [routerLink]="[
                 '/projects',
@@ -160,8 +178,8 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
                 project.sourceLocale,
               ]"
               class="underline underline-offset-4"
-              >raw JSON catalogs</a
-            >.
+              >{{ t('workspace.rawCatalogs') }}</a
+            >
           </p>
         }
 
@@ -172,26 +190,25 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
             @if (visibleEntries().length === 0) {
               <p class="text-muted-foreground p-6 text-sm">
                 @if (entries().length === 0) {
-                  No translation keys yet. Add one, or import an existing
-                  catalog from the Overview tab.
+                  {{ t('workspace.empty') }}
                 } @else {
-                  No translation keys match this search or filter.
+                  {{ t('workspace.noMatch') }}
                 }
               </p>
             } @else {
               <div class="max-h-[32rem] overflow-y-auto">
                 @for (group of groups(); track group.id) {
-                  <h3
+                  <h2
                     class="bg-muted text-muted-foreground sticky top-0 px-4 py-2 font-mono text-xs font-semibold"
                   >
                     {{ group.label }}
-                  </h3>
+                  </h2>
                   <ul>
                     @for (entry of group.entries; track entry.key) {
                       <li>
                         <button
                           type="button"
-                          (click)="select(entry.key)"
+                          (click)="openEditor(entry.key)"
                           [attr.aria-current]="
                             selectedKey() === entry.key ? 'true' : null
                           "
@@ -211,7 +228,9 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
                               {{ entry.totalLocales }}
                             </span>
                             @if (!entry.complete) {
-                              <ui-badge variant="destructive">Missing</ui-badge>
+                              <ui-badge variant="destructive">{{
+                                t('common.missing')
+                              }}</ui-badge>
                             }
                           </span>
                         </button>
@@ -223,7 +242,11 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
             }
           </div>
 
-          <div class="border-border rounded-lg border p-5">
+          <div
+            #editorPane
+            tabindex="-1"
+            class="border-border scroll-mt-20 rounded-lg border p-5 outline-none"
+          >
             @if (selectedEntry(); as entry) {
               <app-translation-key-editor
                 [entry]="entry"
@@ -244,7 +267,7 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
                     [disabled]="reloading()"
                     (click)="reload()"
                   >
-                    Reload translations
+                    {{ t('workspace.reload') }}
                   </ui-button>
                 </div>
               }
@@ -268,14 +291,14 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
                   />
                   @if (keyDirty()) {
                     <span class="text-muted-foreground text-xs">
-                      Save or discard your changes to rename or delete this key.
+                      {{ t('workspace.saveFirst') }}
                     </span>
                   }
                 </div>
               }
             } @else {
               <p class="text-muted-foreground text-sm">
-                Select a translation key to see it in every language.
+                {{ t('workspace.select') }}
               </p>
             }
           </div>
@@ -285,6 +308,9 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
   `,
 })
 export class TranslationWorkspace implements OnInit {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
   readonly canWrite = input(false);
   /**
@@ -296,6 +322,9 @@ export class TranslationWorkspace implements OnInit {
   readonly focusRequest = input<{ key: string; token: number } | null>(null);
 
   private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
+  private readonly editorPane =
+    viewChild<ElementRef<HTMLElement>>('editorPane');
   private appliedFocusToken: number | null = null;
 
   protected readonly filters = FILTERS;
@@ -376,7 +405,7 @@ export class TranslationWorkspace implements OnInit {
 
     return [...groups].map(([id, entries]) => ({
       id,
-      label: id || 'Top level',
+      label: id || this.t('workspace.topLevel'),
       entries,
     }));
   });
@@ -389,9 +418,8 @@ export class TranslationWorkspace implements OnInit {
   });
 
   protected readonly targetOnlyNotes = computed(() =>
-    Object.entries(this.targetOnlyKeys()).map(
-      ([locale, count]) =>
-        `${locale} has ${count} ${count === 1 ? 'key' : 'keys'} not present in the source locale`,
+    Object.entries(this.targetOnlyKeys()).map(([locale, count]) =>
+      this.t('workspace.targetOnly', { locale, count }),
     ),
   );
 
@@ -423,6 +451,30 @@ export class TranslationWorkspace implements OnInit {
       this.filter() === value
         ? 'bg-primary text-primary-foreground'
         : 'text-muted-foreground hover:bg-muted',
+    );
+  }
+
+  /**
+   * Below the two-column layout the editor sits under the whole key list, out of sight: selecting a
+   * key there also moves to it.
+   */
+  protected openEditor(key: string): void {
+    this.select(key);
+
+    if (
+      this.selectedKey() !== key ||
+      window.matchMedia(TWO_COLUMNS_QUERY).matches
+    ) {
+      return;
+    }
+
+    afterNextRender(
+      () => {
+        const pane = this.editorPane()?.nativeElement;
+        pane?.focus({ preventScroll: true });
+        pane?.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
     );
   }
 
@@ -544,7 +596,7 @@ export class TranslationWorkspace implements OnInit {
    */
   private reportSaveFailure(error: unknown): void {
     if (!(error instanceof HttpErrorResponse)) {
-      this.saveError.set('Translation could not be saved.');
+      this.saveError.set(this.t('workspace.saveError'));
       return;
     }
 
@@ -567,7 +619,9 @@ export class TranslationWorkspace implements OnInit {
           ? this.describeConflict(response)
           : failed
               .map((result) =>
-                result.status === 'failed' ? result.error.message : '',
+                result.status === 'failed'
+                  ? this.apiErrors.describe(result.error)
+                  : '',
               )
               .join(' '),
       );
@@ -575,13 +629,12 @@ export class TranslationWorkspace implements OnInit {
     }
 
     if (error.status === 403) {
-      this.saveError.set('Your role cannot change translations.');
+      this.saveError.set(this.t('workspace.forbidden'));
       return;
     }
 
-    const message = error.error?.error?.message;
     this.saveError.set(
-      typeof message === 'string' ? message : 'Translation could not be saved.',
+      this.apiErrors.read(error, this.t('workspace.saveError')),
     );
   }
 
@@ -589,11 +642,10 @@ export class TranslationWorkspace implements OnInit {
     const saved = response.results
       .filter((result) => result.status === 'saved')
       .map((result) => result.locale);
-    const conflict =
-      'This translation changed after you opened it. Reload the latest version before saving again.';
+    const conflict = this.t('workspace.conflict');
 
     return saved.length > 0
-      ? `Saved ${saved.join(', ')}. ${conflict}`
+      ? this.t('workspace.partlySaved', { locales: saved.join(', '), conflict })
       : conflict;
   }
 
@@ -626,7 +678,7 @@ export class TranslationWorkspace implements OnInit {
 
       if (workspace.entries.length === 0) this.keyDirty.set(false);
     } catch {
-      const message = 'Translations could not be loaded.';
+      const message = this.t('workspace.loadError');
 
       if (this.project()) {
         this.saveError.set(message);

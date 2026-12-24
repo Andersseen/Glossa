@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { injectT } from '@etyma/angular';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +14,8 @@ import { LmnPlusIcon } from 'lumen-icons/plus';
 import { LmnTrashIcon } from 'lumen-icons/trash';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../i18n/api-error';
+import { i18n } from '../../i18n/i18n';
 import { watchUnsavedChanges } from '../../layout/unsaved-changes';
 import { UiBadge } from '../../ui/badge';
 import { UiButton } from '../../ui/button';
@@ -68,33 +71,41 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
-      <h2 class="text-xl font-semibold">Project settings</h2>
+      <h2 class="text-xl font-semibold">{{ t('settings.title') }}</h2>
       <p class="text-muted-foreground mt-1 text-sm">
-        The project's name, its source locale, and the locales it manages.
+        {{ t('settings.description') }}
       </p>
       <ui-separator class="my-4" />
 
       @if (!canWrite()) {
         <p class="text-muted-foreground text-sm">
-          Only project admins and editors can change project settings.
+          {{ t('settings.writeOnly') }}
         </p>
         <dl class="mt-6 grid max-w-3xl gap-6 sm:grid-cols-2">
           <div>
-            <dt class="text-muted-foreground text-sm">Name</dt>
+            <dt class="text-muted-foreground text-sm">
+              {{ t('common.name') }}
+            </dt>
             <dd class="mt-1 font-medium">{{ project().name }}</dd>
           </div>
           <div>
-            <dt class="text-muted-foreground text-sm">Slug</dt>
+            <dt class="text-muted-foreground text-sm">
+              {{ t('common.slug') }}
+            </dt>
             <dd class="mt-1 font-medium">{{ project().slug }}</dd>
           </div>
           <div>
-            <dt class="text-muted-foreground text-sm">Source locale</dt>
+            <dt class="text-muted-foreground text-sm">
+              {{ t('common.sourceLocale') }}
+            </dt>
             <dd class="mt-1 font-medium">
               {{ optionLabel(project().sourceLocale) }}
             </dd>
           </div>
           <div>
-            <dt class="text-muted-foreground text-sm">Locales</dt>
+            <dt class="text-muted-foreground text-sm">
+              {{ t('common.locales') }}
+            </dt>
             <dd class="mt-1 flex flex-wrap gap-2">
               @for (locale of project().locales; track locale) {
                 <ui-badge variant="secondary">{{ locale }}</ui-badge>
@@ -105,13 +116,13 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
       } @else {
         <form
           class="grid max-w-3xl gap-6"
-          aria-label="Project settings"
+          [attr.aria-label]="t('settings.title')"
           (submit)="save($event)"
           novalidate
         >
           <ui-form-field>
             <ui-label htmlFor="settings-name" [error]="nameInvalid()">
-              Name
+              {{ t('common.name') }}
             </ui-label>
             <ui-input
               id="settings-name"
@@ -123,13 +134,13 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
             />
             @if (nameInvalid()) {
               <ui-error id="settings-name-error">
-                Project name is required.
+                {{ t('newProject.nameRequired') }}
               </ui-error>
             }
           </ui-form-field>
 
           <ui-form-field>
-            <ui-label htmlFor="settings-slug">Slug</ui-label>
+            <ui-label htmlFor="settings-slug">{{ t('common.slug') }}</ui-label>
             <ui-input
               id="settings-slug"
               [value]="project().slug"
@@ -137,13 +148,14 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
               ariaDescribedBy="settings-slug-hint"
             />
             <ui-hint id="settings-slug-hint">
-              The slug cannot be changed here — it is part of this project's
-              public delivery URLs and routes.
+              {{ t('settings.slugHint') }}
             </ui-hint>
           </ui-form-field>
 
           <ui-form-field>
-            <ui-label htmlFor="settings-source-locale">Source locale</ui-label>
+            <ui-label htmlFor="settings-source-locale">{{
+              t('common.sourceLocale')
+            }}</ui-label>
             <select
               id="settings-source-locale"
               uiNativeSelect
@@ -158,8 +170,7 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
               }
             </select>
             <ui-hint id="settings-source-hint">
-              The source locale's catalog decides which translation keys are
-              canonical. Only configured locales can be chosen.
+              {{ t('settings.sourceHint') }}
             </ui-hint>
 
             <div aria-live="polite">
@@ -167,7 +178,7 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                 @switch (state.status) {
                   @case ('loading') {
                     <p class="text-muted-foreground mt-2 text-sm">
-                      Checking how this changes your translation keys…
+                      {{ t('settings.checking') }}
                     </p>
                   }
                   @case ('error') {
@@ -176,9 +187,11 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                   @case ('ready') {
                     @if (!state.data.canChange) {
                       <ui-error class="mt-2 block">
-                        {{ optionLabel(state.data.nextSourceLocale) }} has no
-                        catalog, so it cannot become the source locale yet.
-                        Create or import its catalog first.
+                        {{
+                          t('settings.noCatalog', {
+                            locale: optionLabel(state.data.nextSourceLocale),
+                          })
+                        }}
                       </ui-error>
                     } @else if (requiresConfirmation()) {
                       <div
@@ -187,34 +200,36 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                         aria-labelledby="source-impact-title"
                       >
                         <p id="source-impact-title" class="font-medium">
-                          Changing the source locale changes which translation
-                          keys Glossa considers canonical.
+                          {{ t('settings.impactTitle') }}
                         </p>
                         <ul class="grid list-disc gap-1 pl-5">
                           @if (state.data.removedCanonicalKeys.length > 0) {
                             <li>
                               {{
-                                keyCount(state.data.removedCanonicalKeys.length)
+                                t('settings.willRemove', {
+                                  count: state.data.removedCanonicalKeys.length,
+                                  locale: optionLabel(
+                                    state.data.currentSourceLocale
+                                  ),
+                                })
                               }}
-                              from
-                              {{ optionLabel(state.data.currentSourceLocale) }}
-                              will no longer be canonical.
                             </li>
                           }
                           @if (state.data.addedCanonicalKeys.length > 0) {
                             <li>
                               {{
-                                keyCount(state.data.addedCanonicalKeys.length)
+                                t('settings.willAdd', {
+                                  count: state.data.addedCanonicalKeys.length,
+                                  locale: optionLabel(
+                                    state.data.nextSourceLocale
+                                  ),
+                                })
                               }}
-                              from
-                              {{ optionLabel(state.data.nextSourceLocale) }}
-                              will become canonical.
                             </li>
                           }
-                          <li>Catalog content will not be deleted.</li>
+                          <li>{{ t('settings.contentKept') }}</li>
                           <li>
-                            Applications may need to use the same source locale
-                            configuration.
+                            {{ t('settings.appsConfig') }}
                           </li>
                         </ul>
 
@@ -223,7 +238,7 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                             <p
                               class="text-muted-foreground text-xs font-medium"
                             >
-                              No longer canonical
+                              {{ t('settings.removedKeys') }}
                             </p>
                             <p class="mt-1 text-xs break-all">
                               @for (
@@ -237,12 +252,13 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                                 sampleSize
                               ) {
                                 <span class="text-muted-foreground">
-                                  and
                                   {{
-                                    state.data.removedCanonicalKeys.length -
-                                      sampleSize
+                                    t('settings.andMore', {
+                                      count:
+                                        state.data.removedCanonicalKeys.length -
+                                        sampleSize,
+                                    })
                                   }}
-                                  more
                                 </span>
                               }
                             </p>
@@ -253,7 +269,7 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                             <p
                               class="text-muted-foreground text-xs font-medium"
                             >
-                              Newly canonical
+                              {{ t('settings.addedKeys') }}
                             </p>
                             <p class="mt-1 text-xs break-all">
                               @for (
@@ -267,12 +283,13 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                                 sampleSize
                               ) {
                                 <span class="text-muted-foreground">
-                                  and
                                   {{
-                                    state.data.addedCanonicalKeys.length -
-                                      sampleSize
+                                    t('settings.andMore', {
+                                      count:
+                                        state.data.addedCanonicalKeys.length -
+                                        sampleSize,
+                                    })
                                   }}
-                                  more
                                 </span>
                               }
                             </p>
@@ -288,14 +305,12 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                               impactConfirmed.set($any($event.target).checked)
                             "
                           />
-                          I understand which keys will change.
+                          {{ t('settings.understand') }}
                         </label>
                       </div>
                     } @else {
                       <p class="text-muted-foreground mt-2 text-sm">
-                        Both source catalogs define the same keys, so nothing
-                        structural changes. Applications may need to use the
-                        same source locale configuration.
+                        {{ t('settings.noImpact') }}
                       </p>
                     }
                   }
@@ -308,10 +323,11 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
             class="grid gap-3"
             aria-describedby="settings-locales-hint settings-locale-error"
           >
-            <legend class="text-sm font-medium">Configured locales</legend>
+            <legend class="text-sm font-medium">
+              {{ t('settings.locales') }}
+            </legend>
             <p id="settings-locales-hint" class="text-muted-foreground text-sm">
-              A locale that already has a catalog cannot be removed here, and
-              the source locale cannot be removed.
+              {{ t('settings.localesHint') }}
             </p>
             <ul class="flex flex-wrap gap-2">
               @for (locale of locales(); track locale) {
@@ -319,12 +335,12 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                   <ui-badge variant="outline" class="gap-2 py-1 pr-1">
                     {{ locale }}
                     @if (locale === sourceLocale()) {
-                      <span class="sr-only">(source locale)</span>
+                      <span class="sr-only">{{ t('settings.isSource') }}</span>
                     }
                     <button
                       type="button"
                       class="text-muted-foreground hover:text-destructive focus-visible:ring-ring inline-flex size-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40"
-                      [attr.aria-label]="'Remove ' + locale"
+                      [attr.aria-label]="t('common.remove', { name: locale })"
                       [disabled]="!canRemove(locale)"
                       (click)="removeLocale(locale)"
                     >
@@ -341,7 +357,7 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                 [value]="newLocale()"
                 (valueChange)="newLocale.set($event)"
                 placeholder="pt-BR"
-                ariaLabel="New locale"
+                [ariaLabel]="t('common.newLocale')"
                 autocomplete="off"
               />
               <ui-button
@@ -351,7 +367,7 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
                 (click)="addLocale()"
               >
                 <lmn-plus slot="leading" aria-hidden="true" [size]="16" />
-                Add locale
+                {{ t('common.addLocale') }}
               </ui-button>
             </div>
 
@@ -380,10 +396,10 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
               [disabled]="!dirty() || saving()"
               (click)="discard()"
             >
-              Discard changes
+              {{ t('settings.discard') }}
             </ui-button>
             <ui-button type="submit" [disabled]="!canSave()">
-              {{ saving() ? 'Saving...' : 'Save settings' }}
+              {{ saving() ? t('common.saving') : t('settings.save') }}
             </ui-button>
           </div>
         </form>
@@ -394,6 +410,9 @@ type SettingsStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
   `,
 })
 export class ProjectSettingsPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly project = input.required<Project>();
   readonly canWrite = input(false);
   /** Locales that currently have a catalog — the ones the server would refuse to remove. */
@@ -515,11 +534,11 @@ export class ProjectSettingsPanel {
   protected readonly statusText = computed(() => {
     switch (this.status()) {
       case 'saving':
-        return 'Saving settings…';
+        return this.t('settings.saving');
       case 'saved':
-        return 'Settings saved.';
+        return this.t('settings.saved');
       case 'dirty':
-        return 'You have unsaved changes.';
+        return this.t('unsaved.status');
       default:
         return '';
     }
@@ -527,10 +546,6 @@ export class ProjectSettingsPanel {
 
   protected optionLabel(locale: string): string {
     return localeOptionLabel(locale);
-  }
-
-  protected keyCount(count: number): string {
-    return `${count} ${count === 1 ? 'key' : 'keys'}`;
   }
 
   protected sample(keys: string[]): string[] {
@@ -567,17 +582,17 @@ export class ProjectSettingsPanel {
     this.localeAddError.set('');
 
     if (!locale) {
-      this.localeAddError.set('Locale is required.');
+      this.localeAddError.set(this.t('localeError.required'));
       return;
     }
 
     if (!LOCALE_PATTERN.test(locale)) {
-      this.localeAddError.set('Locale format is invalid.');
+      this.localeAddError.set(this.t('localeError.invalid'));
       return;
     }
 
     if (this.locales().includes(locale)) {
-      this.localeAddError.set('Locale is already configured.');
+      this.localeAddError.set(this.t('localeError.configured'));
       return;
     }
 
@@ -639,9 +654,7 @@ export class ProjectSettingsPanel {
       // The parent adopts the saved project; the linked drafts above reset to it.
       this.saved.emit(response.project);
     } catch (error) {
-      this.saveError.set(
-        readSettingsError(error, 'Project settings could not be saved.'),
-      );
+      this.saveError.set(this.apiErrors.read(error, this.t('settings.error')));
     } finally {
       this.saving.set(false);
     }
@@ -676,9 +689,11 @@ export class ProjectSettingsPanel {
         this.previewState.set({
           locale,
           status: 'error',
-          message: readSettingsError(
+          message: this.apiErrors.read(
             error,
-            `The impact of switching to ${localeDisplayName(locale)} could not be checked.`,
+            this.t('settings.previewError', {
+              locale: localeDisplayName(locale),
+            }),
           ),
         });
       }
@@ -688,16 +703,4 @@ export class ProjectSettingsPanel {
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
-}
-
-function readSettingsError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
-    }
-  }
-
-  return fallback;
 }

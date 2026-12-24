@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -5,6 +6,7 @@ import {
   signal,
 } from '@angular/core';
 
+import { i18n } from '../../../i18n/i18n';
 import { cn } from '../../../ui/utils';
 import { TranslationAnalysisPanel } from './translation-analysis';
 import { TranslationWorkspace } from './translation-workspace';
@@ -32,7 +34,7 @@ const MODE_BUTTON_BASE =
     <div
       class="border-input inline-flex items-center gap-1 rounded-lg border p-1"
       role="group"
-      aria-label="Translations view"
+      [attr.aria-label]="t('workspace.view')"
     >
       <button
         type="button"
@@ -40,7 +42,7 @@ const MODE_BUTTON_BASE =
         (click)="selectMode('workspace')"
         [class]="modeButtonClass('workspace')"
       >
-        Workspace
+        {{ t('workspace.workspace') }}
       </button>
       <button
         type="button"
@@ -48,7 +50,7 @@ const MODE_BUTTON_BASE =
         (click)="selectMode('analysis')"
         [class]="modeButtonClass('analysis')"
       >
-        Analysis
+        {{ t('workspace.analysis') }}
       </button>
     </div>
 
@@ -71,6 +73,8 @@ const MODE_BUTTON_BASE =
   `,
 })
 export class TranslationsPanel {
+  protected readonly t = injectT(i18n);
+
   readonly projectSlug = input.required<string>();
   readonly canWrite = input(false);
 

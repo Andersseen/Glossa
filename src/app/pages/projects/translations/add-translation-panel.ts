@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,8 @@ import { LmnPlusIcon } from 'lumen-icons/plus';
 import { LmnXMarkIcon } from 'lumen-icons/x-mark';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../../i18n/api-error';
+import { i18n } from '../../../i18n/i18n';
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
 import { buttonVariants } from '../../../ui/button/variants';
@@ -61,7 +64,7 @@ import type {
       class="border-input hover:bg-muted focus-visible:ring-ring inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2"
     >
       <lmn-plus aria-hidden="true" [size]="16" />
-      Add translation
+      {{ t('keys.add') }}
     </button>
 
     <!-- close comes from the dialog template context ng-primitives passes in, so a
@@ -75,9 +78,9 @@ import type {
       >
         <div class="flex items-start justify-between gap-4">
           <div>
-            <h2 uiDrawerTitle>Add translation</h2>
+            <h2 uiDrawerTitle>{{ t('keys.add') }}</h2>
             <p uiDrawerDescription class="mt-2">
-              Creates the key in the source locale and any language you fill in.
+              {{ t('keys.addHint') }}
             </p>
           </div>
           <ui-drawer-close (click)="resetState()">
@@ -88,7 +91,7 @@ import type {
         <div class="mt-6 flex flex-1 flex-col gap-5 overflow-y-auto">
           <ui-form-field>
             <ui-label htmlFor="add-translation-key" [error]="!!keyError()">
-              Key
+              {{ t('keys.key') }}
             </ui-label>
             <ui-input
               id="add-translation-key"
@@ -107,7 +110,7 @@ import type {
               }}</ui-error>
             } @else {
               <ui-hint id="add-translation-key-hint">
-                Dot-separated, like <code>nav.home</code>.
+                {{ t('keys.dotHint') }}
               </ui-hint>
             }
           </ui-form-field>
@@ -121,7 +124,9 @@ import type {
                     {{ field.locale }}
                   </span>
                   @if (field.isSource) {
-                    <ui-badge variant="outline">Source · required</ui-badge>
+                    <ui-badge variant="outline">{{
+                      t('keys.sourceRequired')
+                    }}</ui-badge>
                   }
                 </span>
               </ui-label>
@@ -145,14 +150,14 @@ import type {
               [class]="cancelButtonClass"
               (click)="resetState()"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </ui-drawer-close>
             <ui-button
               type="button"
               [disabled]="!canSubmit() || submitting()"
               (click)="submit(close)"
             >
-              {{ submitting() ? 'Adding...' : 'Add translation' }}
+              {{ submitting() ? t('keys.adding') : t('keys.add') }}
             </ui-button>
           </div>
         </div>
@@ -161,6 +166,9 @@ import type {
   `,
 })
 export class AddTranslationPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
   readonly sourceLocale = input.required<string>();
   readonly locales = input.required<readonly string[]>();
@@ -261,33 +269,26 @@ export class AddTranslationPanel {
 
   private reportFailure(error: unknown): void {
     if (!(error instanceof HttpErrorResponse)) {
-      this.submitError.set('Translation could not be added.');
+      this.submitError.set(this.t('keys.addError'));
       return;
     }
 
     const code = error.error?.error?.code;
-    const message = error.error?.error?.message;
 
     if (
       code === 'TRANSLATION_KEY_EXISTS' ||
       code === 'INVALID_TRANSLATION_KEY'
     ) {
-      this.keyError.set(
-        typeof message === 'string' ? message : 'This key cannot be used.',
-      );
+      this.keyError.set(this.apiErrors.read(error, this.t('keys.unusable')));
       return;
     }
 
     if (error.status === 409 && Array.isArray(error.error?.results)) {
-      this.submitError.set(
-        'The catalogs changed after this workspace was opened. Reload the latest version and try again.',
-      );
+      this.submitError.set(this.t('keys.addConflict'));
       return;
     }
 
-    this.submitError.set(
-      typeof message === 'string' ? message : 'Translation could not be added.',
-    );
+    this.submitError.set(this.apiErrors.read(error, this.t('keys.addError')));
   }
 
   private readonly orderedLocales = computed(() => {

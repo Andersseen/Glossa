@@ -10,6 +10,7 @@ import { AuthClient } from '../auth/auth-client';
 import { injectI18n } from '@etyma/angular';
 
 import { i18n, SUPPORTED_LOCALES } from '../i18n/i18n';
+import { injectRememberLocale } from '../i18n/remembered-locale';
 import { UiButton } from '../ui/button';
 import { buttonVariants } from '../ui/button/variants';
 import {
@@ -21,6 +22,7 @@ import {
   UiDrawerTitle,
 } from '../ui/drawer';
 import { UiNativeSelect } from '../ui/select';
+import { localeDisplayName } from '../pages/projects/translations/locale-label';
 import { UnsavedChanges } from './unsaved-changes';
 
 @Component({
@@ -70,18 +72,6 @@ import { UnsavedChanges } from './unsaved-changes';
                 {{ t('nav.projects') }}
               </a>
             </li>
-            <li>
-              <span
-                class="text-muted-foreground/80 flex h-9 items-center justify-between gap-2 rounded-md px-3 text-sm font-medium"
-                aria-disabled="true"
-              >
-                <span class="inline-flex items-center gap-2">
-                  <lmn-language aria-hidden="true" [size]="16" />
-                  {{ t('nav.translations') }}
-                </span>
-                <span class="text-xs font-normal">{{ t('nav.upcoming') }}</span>
-              </span>
-            </li>
           </ul>
         </nav>
 
@@ -103,7 +93,7 @@ import { UnsavedChanges } from './unsaved-changes';
                   aria-hidden="true"
                   [size]="16"
                 />
-                Logout
+                {{ t('nav.logout') }}
               </ui-button>
             </div>
           }
@@ -118,11 +108,12 @@ import { UnsavedChanges } from './unsaved-changes';
           <select
             id="shell-locale"
             uiNativeSelect
-            [value]="locale()"
             (change)="setLocale($any($event.target).value)"
           >
             @for (option of locales; track option) {
-              <option [value]="option">{{ option.toUpperCase() }}</option>
+              <option [value]="option" [selected]="option === locale()">
+                {{ localeName(option) }}
+              </option>
             }
           </select>
         </div>
@@ -184,18 +175,6 @@ import { UnsavedChanges } from './unsaved-changes';
                 {{ t('nav.projects') }}
               </a>
             </li>
-            <li>
-              <span
-                class="text-muted-foreground/80 flex h-10 items-center justify-between gap-2 rounded-md px-3 text-sm font-medium"
-                aria-disabled="true"
-              >
-                <span class="inline-flex items-center gap-2">
-                  <lmn-language aria-hidden="true" [size]="16" />
-                  {{ t('nav.translations') }}
-                </span>
-                <span class="text-xs font-normal">{{ t('nav.upcoming') }}</span>
-              </span>
-            </li>
           </ul>
         </nav>
 
@@ -217,7 +196,7 @@ import { UnsavedChanges } from './unsaved-changes';
                   aria-hidden="true"
                   [size]="16"
                 />
-                Logout
+                {{ t('nav.logout') }}
               </ui-button>
             </div>
           }
@@ -232,11 +211,12 @@ import { UnsavedChanges } from './unsaved-changes';
           <select
             id="mobile-shell-locale"
             uiNativeSelect
-            [value]="locale()"
             (change)="setLocale($any($event.target).value)"
           >
             @for (option of locales; track option) {
-              <option [value]="option">{{ option.toUpperCase() }}</option>
+              <option [value]="option" [selected]="option === locale()">
+                {{ localeName(option) }}
+              </option>
             }
           </select>
         </div>
@@ -247,17 +227,20 @@ import { UnsavedChanges } from './unsaved-changes';
 export class AppShell {
   protected readonly auth = inject(AuthClient);
   private readonly unsaved = inject(UnsavedChanges);
+  private readonly rememberLocale = injectRememberLocale();
   protected readonly menuButtonClass = buttonVariants({
     variant: 'outline',
     size: 'icon',
   });
   protected readonly locales = SUPPORTED_LOCALES;
+  protected readonly localeName = localeDisplayName;
   protected readonly i18n = injectI18n(i18n);
   protected readonly locale = this.i18n.locale;
   protected readonly t = this.i18n.t;
 
   protected setLocale(locale: string): void {
     void this.i18n.setLocale(locale);
+    this.rememberLocale(locale);
   }
 
   protected async logout(): Promise<void> {

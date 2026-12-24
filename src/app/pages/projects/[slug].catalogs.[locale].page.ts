@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MOVEMENT_DIRECTIVES } from 'angular-movement';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../i18n/api-error';
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import {
@@ -81,7 +84,10 @@ export const routeMeta: RouteMeta = {
   template: `
     <app-shell>
       @if (loading()) {
-        <div class="grid max-w-4xl gap-8" aria-label="Loading catalog">
+        <div
+          class="grid max-w-4xl gap-8"
+          [attr.aria-label]="t('editor.loading')"
+        >
           <ui-skeleton width="14rem" height="1rem" />
           <ui-skeleton width="18rem" height="2rem" />
           <ui-skeleton width="100%" height="16rem" />
@@ -92,7 +98,9 @@ export const routeMeta: RouteMeta = {
         <ui-breadcrumbs>
           <ui-breadcrumb-list>
             <ui-breadcrumb-item>
-              <ui-breadcrumb-link href="/projects">Projects</ui-breadcrumb-link>
+              <ui-breadcrumb-link href="/projects">{{
+                t('nav.projects')
+              }}</ui-breadcrumb-link>
             </ui-breadcrumb-item>
             <ui-breadcrumb-separator />
             <ui-breadcrumb-item>
@@ -109,19 +117,23 @@ export const routeMeta: RouteMeta = {
 
         <app-page-header
           class="mt-8"
-          eyebrow="Advanced"
+          [eyebrow]="t('editor.advanced')"
           [title]="locale + '.json'"
-          description="Advanced editor for the complete locale catalog. For normal translation work, use the Translations workspace."
+          [description]="t('editor.description')"
           [move]="'fade-up'"
         >
           <p slot="meta" class="mt-2 flex flex-wrap gap-2">
             @if (locale === project.sourceLocale) {
-              <ui-badge variant="outline">Source locale</ui-badge>
+              <ui-badge variant="outline">{{
+                t('common.sourceLocale')
+              }}</ui-badge>
             }
             @if (catalogExists()) {
-              <ui-badge variant="solid">Ready</ui-badge>
+              <ui-badge variant="solid">{{ t('common.ready') }}</ui-badge>
             } @else {
-              <ui-badge variant="secondary">Not created</ui-badge>
+              <ui-badge variant="secondary">{{
+                t('common.notCreated')
+              }}</ui-badge>
             }
           </p>
         </app-page-header>
@@ -130,7 +142,7 @@ export const routeMeta: RouteMeta = {
           <ui-card-content class="grid gap-4 pt-6">
             <ui-form-field>
               <ui-label htmlFor="catalog-editor" [error]="!!saveError()">
-                Catalog JSON
+                {{ t('editor.label') }}
               </ui-label>
               <ui-textarea
                 id="catalog-editor"
@@ -151,9 +163,7 @@ export const routeMeta: RouteMeta = {
                 class="border-destructive/40 grid gap-3 rounded-md border p-4 text-sm"
               >
                 <p>
-                  Someone else changed this catalog after you opened it, so
-                  nothing was saved. Load the latest version to continue; your
-                  text stays below it to copy from.
+                  {{ t('editor.conflict') }}
                 </p>
                 <div>
                   <ui-button
@@ -162,7 +172,9 @@ export const routeMeta: RouteMeta = {
                     [disabled]="reloading()"
                     (click)="loadLatest()"
                   >
-                    {{ reloading() ? 'Loading...' : 'Load latest version' }}
+                    {{
+                      reloading() ? t('common.loading') : t('editor.loadLatest')
+                    }}
                   </ui-button>
                 </div>
               </div>
@@ -170,7 +182,9 @@ export const routeMeta: RouteMeta = {
 
             @if (keptDraft() !== null) {
               <ui-form-field>
-                <ui-label htmlFor="kept-draft">Your unsaved version</ui-label>
+                <ui-label htmlFor="kept-draft">{{
+                  t('editor.draft')
+                }}</ui-label>
                 <ui-textarea
                   id="kept-draft"
                   [value]="keptDraft() ?? ''"
@@ -184,7 +198,7 @@ export const routeMeta: RouteMeta = {
                     variant="outline"
                     (click)="keptDraft.set(null)"
                   >
-                    Discard my version
+                    {{ t('editor.discardDraft') }}
                   </ui-button>
                 </div>
               </ui-form-field>
@@ -193,9 +207,9 @@ export const routeMeta: RouteMeta = {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <p class="text-muted-foreground text-sm" aria-live="polite">
                 @if (saving()) {
-                  Saving...
+                  {{ t('common.saving') }}
                 } @else if (justSaved()) {
-                  Saved
+                  {{ t('common.saved') }}
                 }
               </p>
               <div class="flex flex-wrap gap-3">
@@ -204,11 +218,11 @@ export const routeMeta: RouteMeta = {
                   [queryParams]="{ tab: 'translations' }"
                   [class]="cancelLinkClass"
                 >
-                  Back to translations
+                  {{ t('editor.back') }}
                 </a>
                 @if (catalogExists()) {
                   <a [href]="exportUrl" download [class]="cancelLinkClass">
-                    Export JSON
+                    {{ t('editor.export') }}
                   </a>
                 }
                 @if (canWrite()) {
@@ -217,7 +231,7 @@ export const routeMeta: RouteMeta = {
                     [disabled]="saving()"
                     (click)="save()"
                   >
-                    {{ saving() ? 'Saving...' : 'Save' }}
+                    {{ saving() ? t('common.saving') : t('common.save') }}
                   </ui-button>
                 }
               </div>
@@ -229,10 +243,11 @@ export const routeMeta: RouteMeta = {
           <ui-card class="border-destructive/40 mt-6" [move]="'fade-up'">
             <ui-card-content class="grid gap-4 pt-6">
               <div>
-                <h2 class="text-sm font-semibold">Delete this catalog</h2>
+                <h2 class="text-sm font-semibold">
+                  {{ t('editor.deleteTitle') }}
+                </h2>
                 <p class="text-muted-foreground mt-1 text-sm">
-                  Removes the stored {{ locale }}.json catalog for this project.
-                  This cannot be undone.
+                  {{ t('editor.deleteHint', { locale }) }}
                 </p>
               </div>
               @if (deleteError()) {
@@ -241,16 +256,20 @@ export const routeMeta: RouteMeta = {
               <div>
                 @if (confirmingDelete()) {
                   <div class="flex flex-wrap items-center gap-3">
-                    <span class="text-sm font-medium"
-                      >Delete {{ locale }}.json?</span
-                    >
+                    <span class="text-sm font-medium">{{
+                      t('editor.deleteQuestion', { locale })
+                    }}</span>
                     <ui-button
                       type="button"
                       variant="destructive"
                       [disabled]="deleting()"
                       (click)="confirmDelete()"
                     >
-                      {{ deleting() ? 'Deleting...' : 'Confirm delete' }}
+                      {{
+                        deleting()
+                          ? t('common.deleting')
+                          : t('editor.confirmDelete')
+                      }}
                     </ui-button>
                     <ui-button
                       type="button"
@@ -258,7 +277,7 @@ export const routeMeta: RouteMeta = {
                       [disabled]="deleting()"
                       (click)="cancelDelete()"
                     >
-                      Cancel
+                      {{ t('common.cancel') }}
                     </ui-button>
                   </div>
                 } @else {
@@ -267,7 +286,7 @@ export const routeMeta: RouteMeta = {
                     variant="destructive"
                     (click)="confirmingDelete.set(true)"
                   >
-                    Delete catalog
+                    {{ t('editor.delete') }}
                   </ui-button>
                 }
               </div>
@@ -279,6 +298,9 @@ export const routeMeta: RouteMeta = {
   `,
 })
 export default class CatalogEditorPage {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   private readonly auth = inject(AuthClient);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
@@ -350,7 +372,7 @@ export default class CatalogEditorPage {
     try {
       content = JSON.parse(this.editorText());
     } catch {
-      this.saveError.set('Invalid JSON');
+      this.saveError.set(this.t('editor.invalidJson'));
       return;
     }
 
@@ -376,7 +398,7 @@ export default class CatalogEditorPage {
       }
 
       this.saveError.set(
-        readCatalogError(error, 'Catalog could not be saved.'),
+        this.apiErrors.read(error, this.t('editor.saveError')),
       );
     } finally {
       this.saving.set(false);
@@ -394,7 +416,7 @@ export default class CatalogEditorPage {
       this.conflict.set(false);
     } catch (error) {
       this.saveError.set(
-        readCatalogError(error, 'The latest version could not be loaded.'),
+        this.apiErrors.read(error, this.t('editor.latestError')),
       );
     } finally {
       this.reloading.set(false);
@@ -422,7 +444,7 @@ export default class CatalogEditorPage {
       await this.router.navigate(['/projects', this.slug]);
     } catch (error) {
       this.deleteError.set(
-        readCatalogError(error, 'Catalog could not be deleted.'),
+        this.apiErrors.read(error, this.t('editor.deleteError')),
       );
       this.confirmingDelete.set(false);
     } finally {
@@ -432,7 +454,7 @@ export default class CatalogEditorPage {
 
   private async load(): Promise<void> {
     if (!this.slug || !this.locale) {
-      this.loadError.set('Project or locale is missing.');
+      this.loadError.set(this.t('editor.missing'));
       this.loading.set(false);
       return;
     }
@@ -447,7 +469,7 @@ export default class CatalogEditorPage {
 
       await this.loadCatalog();
     } catch {
-      this.loadError.set('Project could not be loaded.');
+      this.loadError.set(this.t('project.loadError'));
     } finally {
       this.loading.set(false);
     }
@@ -484,16 +506,4 @@ export default class CatalogEditorPage {
     this.storedText.set(text);
     this.editorText.set(text);
   }
-}
-
-function readCatalogError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
-    }
-  }
-
-  return fallback;
 }

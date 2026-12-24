@@ -27,9 +27,7 @@ test.beforeEach(async ({ page }) => {
 // what Playwright *can* prove under `pnpm dev`: the Angular UI itself.
 test('project delivery UI: enable, generated URLs, copy, and access tokens remain intact', async ({
   page,
-  context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signInAsAdmin(page);
 
   const slug = `delivery-ui-${Date.now()}`;
@@ -78,10 +76,7 @@ test('project delivery UI: enable, generated URLs, copy, and access tokens remai
     deliveryPanel.getByRole('button', { name: 'Copied!' }).first(),
   ).toBeVisible();
 
-  const clipboardText = await page.evaluate(() =>
-    navigator.clipboard.readText(),
-  );
-  expect(clipboardText).toBe(manifestUrl);
+  expect(await pastedText(page)).toBe(manifestUrl);
 
   const mcpEndpoint = `${new URL(page.url()).origin}/mcp`;
   await expect(
@@ -127,4 +122,23 @@ async function signInAsAdmin(page: Page): Promise<void> {
 
 function sameOriginHeaders(): Record<string, string> {
   return { origin: 'http://127.0.0.1:5173' };
+}
+
+/**
+ * What the clipboard holds, read the way a person would: by pasting it. The permission to read it
+ * from code only exists in Chromium.
+ */
+async function pastedText(page: Page): Promise<string> {
+  const target = page.locator('#paste-target');
+  await page.evaluate(() => {
+    const field = document.createElement('textarea');
+    field.id = 'paste-target';
+    document.body.append(field);
+  });
+  await target.focus();
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(target).not.toHaveValue('');
+  const text = await target.inputValue();
+  await target.evaluate((field) => field.remove());
+  return text;
 }

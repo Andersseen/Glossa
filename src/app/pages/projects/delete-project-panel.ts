@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { injectT } from '@etyma/angular';
+import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,6 +11,8 @@ import {
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../i18n/api-error';
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { UiButton } from '../../ui/button';
 import { buttonVariants } from '../../ui/button/variants';
@@ -59,16 +62,14 @@ import type { Project, ProjectDeletionImpact } from './project.types';
         id="danger-zone-heading"
         class="text-destructive text-xl font-semibold"
       >
-        Danger zone
+        {{ t('deleteProject.zone') }}
       </h2>
 
       <div class="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div class="max-w-lg">
-          <h3 class="text-sm font-semibold">Delete project</h3>
+          <h3 class="text-sm font-semibold">{{ t('deleteProject.action') }}</h3>
           <p class="text-muted-foreground mt-1 text-sm">
-            Permanently delete this project and all of its translation catalogs.
-            Project access tokens will stop working. Public delivery URLs will
-            stop serving this project.
+            {{ t('deleteProject.description') }}
           </p>
         </div>
 
@@ -79,14 +80,14 @@ import type { Project, ProjectDeletionImpact } from './project.types';
             (click)="open()"
             class="border-destructive/40 text-destructive hover:bg-destructive/10 focus-visible:ring-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-medium outline-none focus-visible:ring-2"
           >
-            Delete project
+            {{ t('deleteProject.action') }}
           </button>
         }
       </div>
 
       @if (!isAdmin()) {
         <p class="text-muted-foreground mt-4 text-sm">
-          Only project admins can delete a project.
+          {{ t('deleteProject.adminOnly') }}
         </p>
       }
     </section>
@@ -99,18 +100,21 @@ import type { Project, ProjectDeletionImpact } from './project.types';
         role="alertdialog"
         class="flex w-[460px] max-w-[92vw] flex-col p-5"
       >
-        <h2 uiDrawerTitle>Delete project {{ project().slug }}?</h2>
+        <h2 uiDrawerTitle>
+          {{ t('deleteProject.question', { slug: project().slug }) }}
+        </h2>
         <p uiDrawerDescription class="mt-2">
-          This permanently deletes the project and all of its translation
-          catalogs. It cannot be undone.
+          {{ t('deleteProject.warning') }}
         </p>
 
         <div class="mt-6 flex flex-1 flex-col gap-5 overflow-y-auto">
           @if (impact(); as impact) {
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt class="text-muted-foreground">Project</dt>
+              <dt class="text-muted-foreground">
+                {{ t('deleteProject.project') }}
+              </dt>
               <dd class="font-medium">{{ impact.project.slug }}</dd>
-              <dt class="text-muted-foreground">Catalogs</dt>
+              <dt class="text-muted-foreground">{{ t('project.catalogs') }}</dt>
               <dd class="font-medium">
                 {{ impact.catalogs }}
                 @if (impact.catalogLocales.length > 0) {
@@ -119,34 +123,50 @@ import type { Project, ProjectDeletionImpact } from './project.types';
                   </span>
                 }
               </dd>
-              <dt class="text-muted-foreground">Locales</dt>
+              <dt class="text-muted-foreground">{{ t('common.locales') }}</dt>
               <dd class="font-medium">{{ impact.locales.join(', ') }}</dd>
-              <dt class="text-muted-foreground">Access tokens</dt>
+              <dt class="text-muted-foreground">{{ t('project.tokens') }}</dt>
               <dd class="font-medium">
-                {{ impact.accessTokens.active }} active
+                {{
+                  t('deleteProject.activeTokens', {
+                    count: impact.accessTokens.active,
+                  })
+                }}
                 @if (impact.accessTokens.total > impact.accessTokens.active) {
                   <span class="text-muted-foreground font-normal">
-                    ({{ impact.accessTokens.total }} total)
+                    {{
+                      t('deleteProject.totalTokens', {
+                        count: impact.accessTokens.total,
+                      })
+                    }}
                   </span>
                 }
               </dd>
-              <dt class="text-muted-foreground">Public delivery</dt>
+              <dt class="text-muted-foreground">
+                {{ t('deleteProject.delivery') }}
+              </dt>
               <dd class="font-medium">
-                {{ impact.publicDelivery ? 'Enabled' : 'Disabled' }}
+                {{
+                  impact.publicDelivery
+                    ? t('common.enabled')
+                    : t('common.disabled')
+                }}
               </dd>
               @if (impact.deployHookConfigured) {
-                <dt class="text-muted-foreground">Deploy hook</dt>
+                <dt class="text-muted-foreground">
+                  {{ t('deleteProject.hook') }}
+                </dt>
                 <dd class="font-medium">
-                  Removed
+                  {{ t('deleteProject.removed') }}
                   <span class="text-muted-foreground font-normal">
-                    (not triggered)
+                    {{ t('deleteProject.notTriggered') }}
                   </span>
                 </dd>
               }
             </dl>
           } @else if (loadingImpact()) {
             <p class="text-muted-foreground text-sm" role="status">
-              Loading what this project contains…
+              {{ t('deleteProject.loading') }}
             </p>
           } @else if (impactError()) {
             <ui-error>{{ impactError() }}</ui-error>
@@ -154,7 +174,7 @@ import type { Project, ProjectDeletionImpact } from './project.types';
 
           <ui-form-field>
             <ui-label htmlFor="delete-project-confirmation">
-              Type "{{ project().slug }}" to confirm:
+              {{ t('deleteProject.typeToConfirm', { slug: project().slug }) }}
             </ui-label>
             <ui-input
               id="delete-project-confirmation"
@@ -175,7 +195,7 @@ import type { Project, ProjectDeletionImpact } from './project.types';
               [class]="cancelButtonClass"
               (click)="resetState()"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </ui-drawer-close>
             <ui-button
               type="button"
@@ -183,7 +203,9 @@ import type { Project, ProjectDeletionImpact } from './project.types';
               [disabled]="!canDelete()"
               (click)="submit(close)"
             >
-              {{ deleting() ? 'Deleting...' : 'Delete permanently' }}
+              {{
+                deleting() ? t('common.deleting') : t('deleteProject.confirm')
+              }}
             </ui-button>
           </div>
         </div>
@@ -192,6 +214,9 @@ import type { Project, ProjectDeletionImpact } from './project.types';
   `,
 })
 export class DeleteProjectPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly project = input.required<Project>();
 
   private readonly http = inject(HttpClient);
@@ -255,9 +280,7 @@ export class DeleteProjectPanel {
         queryParams: { deleted: slug },
       });
     } catch (error) {
-      this.error.set(
-        readDeleteError(error, 'The project could not be deleted.'),
-      );
+      this.error.set(this.apiErrors.read(error, this.t('deleteProject.error')));
     } finally {
       this.deleting.set(false);
     }
@@ -275,25 +298,10 @@ export class DeleteProjectPanel {
       this.impact.set(response.impact);
     } catch (error) {
       this.impactError.set(
-        readDeleteError(
-          error,
-          'What this project contains could not be loaded. Close this dialog and try again.',
-        ),
+        this.apiErrors.read(error, this.t('deleteProject.impactError')),
       );
     } finally {
       this.loadingImpact.set(false);
     }
   }
-}
-
-function readDeleteError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
-    }
-  }
-
-  return fallback;
 }

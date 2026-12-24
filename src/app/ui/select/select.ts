@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import {
   booleanAttribute,
   ChangeDetectionStrategy,
@@ -16,6 +17,7 @@ import {
   provideSelectState,
 } from 'ng-primitives/select';
 import type { NgpFlipInput } from 'ng-primitives/portal';
+import { i18n } from '../../i18n/i18n';
 import { injectFormControlState } from '../form-control-state';
 
 @Component({
@@ -56,7 +58,9 @@ import { injectFormControlState } from '../form-control-state';
         @if (value(); as selected) {
           {{ displayValue(selected) }}
         } @else {
-          <span class="text-muted-foreground">{{ placeholder() }}</span>
+          <span class="text-muted-foreground">{{
+            placeholder() ?? t('common.selectOption')
+          }}</span>
         }
       </span>
       <svg
@@ -81,9 +85,10 @@ import { injectFormControlState } from '../form-control-state';
   `,
 })
 export class UiSelect implements ControlValueAccessor {
+  protected readonly t = injectT(i18n);
   protected readonly formControlState = injectFormControlState();
 
-  readonly placeholder = input('Select an option');
+  readonly placeholder = input<string>();
   readonly ariaLabel = input('');
   readonly value = model<unknown>(undefined);
   readonly disabled = input<boolean, unknown>(false, {

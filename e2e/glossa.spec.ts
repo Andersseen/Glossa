@@ -34,8 +34,7 @@ test('home route enters the projects workspace shell', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: 'Projects', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('Translations')).toBeVisible();
-  await expect(page.getByText('Upcoming')).toBeVisible();
+  await expect(page.getByText('Upcoming')).toHaveCount(0);
 });
 
 test('shell locale switching works', async ({ page }) => {
@@ -48,7 +47,9 @@ test('shell locale switching works', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: 'Proyectos', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('Traducciones')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Proyectos', exact: true }),
+  ).toBeVisible();
 });
 
 test('mobile shell navigation opens in a drawer', async ({ page }) => {

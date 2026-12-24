@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { injectT } from '@etyma/angular';
+import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -13,6 +14,8 @@ import { firstValueFrom } from 'rxjs';
 import { LmnArrowTopRightOnSquareIcon } from 'lumen-icons/arrow-top-right-on-square';
 import { LmnCopyIcon } from 'lumen-icons/copy';
 
+import { injectApiErrors } from '../../i18n/api-error';
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { UiBadge } from '../../ui/badge';
 import { UiButton } from '../../ui/button';
@@ -46,15 +49,13 @@ type UrlRow = {
   template: `
     <div class="flex flex-wrap items-start justify-between gap-4">
       <p class="text-muted-foreground max-w-lg text-sm">
-        Serve this project's catalogs as public, cacheable JSON — no auth token
-        required — so a consuming application can fetch translations directly at
-        runtime.
+        {{ t('delivery.description') }}
       </p>
     </div>
 
     @if (!isAdmin()) {
       <p class="text-muted-foreground mt-6 text-sm">
-        Only project admins can change delivery settings.
+        {{ t('delivery.adminOnly') }}
       </p>
     } @else {
       <div class="mt-6 flex items-center gap-3">
@@ -66,10 +67,14 @@ type UrlRow = {
             [disabled]="saving()"
             (change)="onToggle($any($event.target).checked)"
           />
-          Public delivery
+          {{ t('deleteProject.delivery') }}
         </label>
         <ui-badge [variant]="project().publicDelivery ? 'solid' : 'secondary'">
-          {{ project().publicDelivery ? 'Enabled' : 'Disabled' }}
+          {{
+            project().publicDelivery
+              ? t('common.enabled')
+              : t('common.disabled')
+          }}
         </ui-badge>
       </div>
 
@@ -79,13 +84,12 @@ type UrlRow = {
     }
 
     <section class="mt-8">
-      <h3 class="text-sm font-semibold">Runtime URLs</h3>
+      <h2 class="text-sm font-semibold">{{ t('delivery.urls') }}</h2>
       <p class="text-muted-foreground mt-1 text-xs">
         @if (project().publicDelivery) {
-          Live now — these return raw JSON with no authentication required.
+          {{ t('delivery.live') }}
         } @else {
-          Not served until public delivery is enabled above; each URL currently
-          returns 404.
+          {{ t('delivery.notLive') }}
         }
       </p>
 
@@ -93,12 +97,16 @@ type UrlRow = {
         class="border-border mt-3 divide-y overflow-hidden rounded-lg border"
       >
         @for (row of urlRows(); track row.url) {
-          <div class="flex items-center justify-between gap-3 px-4 py-3">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+          >
             <div class="min-w-0">
-              <p class="flex items-center gap-2 text-xs font-medium">
+              <p class="flex flex-wrap items-center gap-2 text-xs font-medium">
                 {{ row.label }}
                 @if (row.source) {
-                  <ui-badge variant="outline">Source locale</ui-badge>
+                  <ui-badge variant="outline">{{
+                    t('common.sourceLocale')
+                  }}</ui-badge>
                 }
               </p>
               <code class="text-muted-foreground mt-1 block truncate text-xs">
@@ -112,7 +120,11 @@ type UrlRow = {
                 variant="outline"
                 (click)="copy(row.url)"
               >
-                {{ copiedText() === row.url ? 'Copied!' : 'Copy' }}
+                {{
+                  copiedText() === row.url
+                    ? t('common.copied')
+                    : t('common.copy')
+                }}
               </ui-button>
               <a
                 [href]="row.url"
@@ -120,7 +132,7 @@ type UrlRow = {
                 rel="noopener"
                 class="border-input hover:bg-muted focus-visible:ring-ring inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium outline-none focus-visible:ring-2"
               >
-                Open
+                {{ t('common.open') }}
                 <lmn-arrow-top-right-on-square aria-hidden="true" [size]="14" />
               </a>
             </div>
@@ -132,10 +144,9 @@ type UrlRow = {
     <app-deploy-hook-panel [projectSlug]="projectSlug()" />
 
     <section class="mt-10">
-      <h3 class="text-sm font-semibold">MCP / agent access</h3>
+      <h2 class="text-sm font-semibold">{{ t('delivery.mcp') }}</h2>
       <p class="text-muted-foreground mt-1 text-xs">
-        Point an AI coding agent's MCP client at this endpoint using a project
-        access token from Access tokens.
+        {{ t('delivery.mcpHint') }}
       </p>
 
       <div
@@ -150,12 +161,16 @@ type UrlRow = {
           (click)="copy(mcpEndpoint())"
         >
           <lmn-copy slot="leading" aria-hidden="true" [size]="14" />
-          {{ copiedText() === mcpEndpoint() ? 'Copied!' : 'Copy' }}
+          {{
+            copiedText() === mcpEndpoint()
+              ? t('common.copied')
+              : t('common.copy')
+          }}
         </ui-button>
       </div>
 
       <p class="text-muted-foreground mt-4 text-xs">
-        Generic reference config — verify the exact syntax for your MCP client.
+        {{ t('delivery.mcpConfig') }}
       </p>
       <div class="border-border bg-muted relative mt-2 rounded-lg border p-3">
         <pre
@@ -170,12 +185,19 @@ type UrlRow = {
         (click)="copy(mcpConfigExample())"
       >
         <lmn-copy slot="leading" aria-hidden="true" [size]="14" />
-        {{ copiedText() === mcpConfigExample() ? 'Copied!' : 'Copy config' }}
+        {{
+          copiedText() === mcpConfigExample()
+            ? t('common.copied')
+            : t('delivery.copyConfig')
+        }}
       </ui-button>
     </section>
   `,
 })
 export class DeliveryPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
   readonly project = input.required<DeliveryProject>();
   readonly projectUpdated = output<DeliveryProject>();
@@ -206,7 +228,11 @@ export class DeliveryPanel {
     const slug = encodeURIComponent(this.projectSlug());
 
     return [
-      { label: 'Manifest', url: this.manifestUrl(), source: false },
+      {
+        label: this.t('delivery.manifest'),
+        url: this.manifestUrl(),
+        source: false,
+      },
       ...project.locales.map((locale) => ({
         label: `${locale}.json`,
         url: `${this.origin()}/i18n/${slug}/${locale}.json`,
@@ -252,7 +278,7 @@ export class DeliveryPanel {
       this.projectUpdated.emit(response.project);
     } catch (error) {
       this.toggleError.set(
-        readDeliveryError(error, 'Delivery setting could not be updated.'),
+        this.apiErrors.read(error, this.t('delivery.error')),
       );
     } finally {
       this.saving.set(false);
@@ -268,16 +294,4 @@ export class DeliveryPanel {
       // Clipboard API unavailable or denied — the text stays visible/selectable in place.
     }
   }
-}
-
-function readDeliveryError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
-    }
-  }
-
-  return fallback;
 }

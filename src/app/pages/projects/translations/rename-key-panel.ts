@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -10,6 +11,8 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../../i18n/api-error';
+import { i18n } from '../../../i18n/i18n';
 import { UiButton } from '../../../ui/button';
 import { buttonVariants } from '../../../ui/button/variants';
 import {
@@ -58,7 +61,7 @@ import type {
       (click)="resetState()"
       class="border-input hover:bg-muted focus-visible:ring-ring inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
     >
-      Rename key
+      {{ t('keys.rename') }}
     </button>
 
     <ng-template #renameDrawer let-close="close">
@@ -68,22 +71,23 @@ import type {
         side="right"
         class="flex w-[440px] max-w-[92vw] flex-col p-5"
       >
-        <h2 uiDrawerTitle>Rename translation key</h2>
+        <h2 uiDrawerTitle>{{ t('keys.renameTitle') }}</h2>
         <p uiDrawerDescription class="mt-2">
-          This changes the key across all existing locale catalogs. Applications
-          using the old key may need to be updated.
+          {{ t('keys.renameWarning') }}
         </p>
 
         <div class="mt-6 flex flex-1 flex-col gap-5 overflow-y-auto">
           <div>
-            <p class="text-muted-foreground text-xs font-medium">Current key</p>
+            <p class="text-muted-foreground text-xs font-medium">
+              {{ t('keys.current') }}
+            </p>
             <p class="mt-1 font-mono text-sm font-semibold break-all">
               {{ entry().key }}
             </p>
           </div>
 
           <ui-form-field>
-            <ui-label htmlFor="rename-key-new">New key</ui-label>
+            <ui-label htmlFor="rename-key-new">{{ t('keys.new') }}</ui-label>
             <ui-input
               id="rename-key-new"
               [value]="newKey()"
@@ -97,14 +101,14 @@ import type {
               <ui-error id="rename-key-error">{{ error() }}</ui-error>
             } @else {
               <ui-hint id="rename-key-hint">
-                Dot-separated, like <code>nav.home</code>.
+                {{ t('keys.dotHint') }}
               </ui-hint>
             }
           </ui-form-field>
 
           <p class="text-muted-foreground text-sm" aria-live="polite">
             @if (submitting()) {
-              Renaming...
+              {{ t('keys.renaming') }}
             }
           </p>
 
@@ -114,14 +118,14 @@ import type {
               [class]="cancelButtonClass"
               (click)="resetState()"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </ui-drawer-close>
             <ui-button
               type="button"
               [disabled]="!canSubmit() || submitting()"
               (click)="submit(close)"
             >
-              {{ submitting() ? 'Renaming...' : 'Rename key' }}
+              {{ submitting() ? t('keys.renaming') : t('keys.rename') }}
             </ui-button>
           </div>
         </div>
@@ -130,6 +134,9 @@ import type {
   `,
 })
 export class RenameKeyPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
   readonly entry = input.required<TranslationEntry>();
   readonly catalogs = input.required<Record<string, TranslationCatalogState>>();
@@ -209,31 +216,22 @@ export class RenameKeyPanel {
 
   private reportFailure(error: unknown): void {
     if (!(error instanceof HttpErrorResponse)) {
-      this.error.set('The key could not be renamed.');
+      this.error.set(this.t('keys.renameError'));
       return;
     }
 
     const code = error.error?.error?.code;
-    const message = error.error?.error?.message;
 
     if (code === 'CATALOG_REVISION_CONFLICT') {
-      this.error.set(
-        'Translations changed after you opened this workspace. Reload before renaming.',
-      );
+      this.error.set(this.t('keys.renameConflict'));
       return;
     }
 
     if (code === 'TRANSLATION_KEY_COLLISION') {
-      this.error.set(
-        typeof message === 'string'
-          ? message
-          : 'That key already exists. Choose another key.',
-      );
+      this.error.set(this.apiErrors.read(error, this.t('keys.collision')));
       return;
     }
 
-    this.error.set(
-      typeof message === 'string' ? message : 'The key could not be renamed.',
-    );
+    this.error.set(this.apiErrors.read(error, this.t('keys.renameError')));
   }
 }

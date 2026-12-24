@@ -14,6 +14,7 @@ import { provideMovement } from 'angular-movement';
 
 import { authInterceptor } from './auth/auth-interceptor';
 import { i18n } from './i18n/i18n';
+import { provideRememberedLocale } from './i18n/remembered-locale';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideClientHydration(withEventReplay()),
     provideEtyma(i18n),
+    provideRememberedLocale(),
     provideMovement({
       duration: 260,
       easing: 'cubic-bezier(0.16, 1, 0.3, 1)',

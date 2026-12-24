@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -10,6 +11,8 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { injectApiErrors } from '../../../i18n/api-error';
+import { i18n } from '../../../i18n/i18n';
 import { UiButton } from '../../../ui/button';
 import { buttonVariants } from '../../../ui/button/variants';
 import {
@@ -49,7 +52,7 @@ import type {
       (click)="resetState()"
       class="border-destructive/40 text-destructive hover:bg-destructive/10 focus-visible:ring-ring inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
     >
-      Delete key
+      {{ t('keys.delete') }}
     </button>
 
     <ng-template #deleteDrawer let-close="close">
@@ -59,11 +62,9 @@ import type {
         side="right"
         class="flex w-[440px] max-w-[92vw] flex-col p-5"
       >
-        <h2 uiDrawerTitle>Delete translation key?</h2>
+        <h2 uiDrawerTitle>{{ t('keys.deleteTitle') }}</h2>
         <p uiDrawerDescription class="mt-2">
-          This removes this key and its stored translations from every locale.
-          This cannot be undone. Applications still using this key may show a
-          missing translation.
+          {{ t('keys.deleteWarning') }}
         </p>
 
         <div class="mt-6 flex flex-1 flex-col gap-4 overflow-y-auto">
@@ -94,7 +95,7 @@ import type {
               [class]="cancelButtonClass"
               (click)="resetState()"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </ui-drawer-close>
             <ui-button
               type="button"
@@ -102,7 +103,7 @@ import type {
               [disabled]="submitting()"
               (click)="submit(close)"
             >
-              {{ submitting() ? 'Deleting...' : 'Delete translation' }}
+              {{ submitting() ? t('common.deleting') : t('keys.deleteAction') }}
             </ui-button>
           </div>
         </div>
@@ -111,6 +112,9 @@ import type {
   `,
 })
 export class DeleteKeyPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
   readonly entry = input.required<TranslationEntry>();
   readonly catalogs = input.required<Record<string, TranslationCatalogState>>();
@@ -185,22 +189,17 @@ export class DeleteKeyPanel {
 
   private reportFailure(error: unknown): void {
     if (!(error instanceof HttpErrorResponse)) {
-      this.error.set('The key could not be deleted.');
+      this.error.set(this.t('keys.deleteError'));
       return;
     }
 
     const code = error.error?.error?.code;
-    const message = error.error?.error?.message;
 
     if (code === 'CATALOG_REVISION_CONFLICT') {
-      this.error.set(
-        'Translations changed after you opened this workspace. Reload before deleting.',
-      );
+      this.error.set(this.t('keys.deleteConflict'));
       return;
     }
 
-    this.error.set(
-      typeof message === 'string' ? message : 'The key could not be deleted.',
-    );
+    this.error.set(this.apiErrors.read(error, this.t('keys.deleteError')));
   }
 }

@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { injectI18n } from '@etyma/angular';
+import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -14,6 +15,8 @@ import { LmnKeyIcon } from 'lumen-icons/key';
 import { LmnPlusIcon } from 'lumen-icons/plus';
 import { LmnXMarkIcon } from 'lumen-icons/x-mark';
 
+import { injectApiErrors } from '../../i18n/api-error';
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { UiBadge } from '../../ui/badge';
 import type { BadgeVariants } from '../../ui/badge/variants';
@@ -51,12 +54,6 @@ const STATUS_BADGE_VARIANT: Record<
   expired: 'secondary',
 };
 
-const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
-  active: 'Active',
-  revoked: 'Revoked',
-  expired: 'Expired',
-};
-
 @Component({
   selector: 'app-access-tokens-panel',
   imports: [
@@ -81,14 +78,12 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
   template: `
     @if (!isAdmin()) {
       <p class="text-muted-foreground text-sm">
-        Only project admins can create or manage access tokens.
+        {{ t('tokens.adminOnly') }}
       </p>
     } @else {
       <div class="flex flex-wrap items-start justify-between gap-4">
         <p class="text-muted-foreground max-w-lg text-sm">
-          Project-bound tokens let an AI coding agent, CI process, or developer
-          tool discover this project and read or update its translation catalogs
-          without a human browser session.
+          {{ t('tokens.description') }}
         </p>
         <button
           type="button"
@@ -97,12 +92,14 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
           class="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2"
         >
           <lmn-plus aria-hidden="true" [size]="16" />
-          New token
+          {{ t('tokens.new') }}
         </button>
       </div>
 
       @if (loading()) {
-        <p class="text-muted-foreground mt-6 text-sm">Loading tokens...</p>
+        <p class="text-muted-foreground mt-6 text-sm">
+          {{ t('tokens.loading') }}
+        </p>
       } @else if (loadError() && tokens().length === 0) {
         <p class="text-destructive mt-6 text-sm">{{ loadError() }}</p>
       } @else if (tokens().length === 0) {
@@ -115,8 +112,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
             class="text-muted-foreground"
           />
           <p class="text-muted-foreground mt-3 text-sm">
-            No access tokens yet. Create one to let an agent or CI process read
-            and write this project's catalogs.
+            {{ t('tokens.empty') }}
           </p>
         </div>
       } @else {
@@ -126,14 +122,26 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
               <tr
                 class="border-border text-muted-foreground border-b text-xs uppercase"
               >
-                <th scope="col" class="px-4 py-3 font-medium">Name</th>
-                <th scope="col" class="px-4 py-3 font-medium">Scopes</th>
-                <th scope="col" class="px-4 py-3 font-medium">Status</th>
-                <th scope="col" class="px-4 py-3 font-medium">Created</th>
-                <th scope="col" class="px-4 py-3 font-medium">Last used</th>
-                <th scope="col" class="px-4 py-3 font-medium">Expires</th>
                 <th scope="col" class="px-4 py-3 font-medium">
-                  <span class="sr-only">Actions</span>
+                  {{ t('common.name') }}
+                </th>
+                <th scope="col" class="px-4 py-3 font-medium">
+                  {{ t('tokens.scopes') }}
+                </th>
+                <th scope="col" class="px-4 py-3 font-medium">
+                  {{ t('common.status') }}
+                </th>
+                <th scope="col" class="px-4 py-3 font-medium">
+                  {{ t('tokens.created') }}
+                </th>
+                <th scope="col" class="px-4 py-3 font-medium">
+                  {{ t('tokens.lastUsed') }}
+                </th>
+                <th scope="col" class="px-4 py-3 font-medium">
+                  {{ t('tokens.expires') }}
+                </th>
+                <th scope="col" class="px-4 py-3 font-medium">
+                  <span class="sr-only">{{ t('tokens.actions') }}</span>
                 </th>
               </tr>
             </thead>
@@ -160,12 +168,16 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                   </td>
                   <td class="text-muted-foreground px-4 py-3">
                     {{
-                      token.lastUsedAt ? formatDate(token.lastUsedAt) : 'Never'
+                      token.lastUsedAt
+                        ? formatDate(token.lastUsedAt)
+                        : t('common.never')
                     }}
                   </td>
                   <td class="text-muted-foreground px-4 py-3">
                     {{
-                      token.expiresAt ? formatDate(token.expiresAt) : 'Never'
+                      token.expiresAt
+                        ? formatDate(token.expiresAt)
+                        : t('common.never')
                     }}
                   </td>
                   <td class="px-4 py-3">
@@ -174,8 +186,8 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                         <span class="text-xs font-medium">
                           {{
                             confirming()?.action === 'revoke'
-                              ? 'Revoke?'
-                              : 'Delete?'
+                              ? t('tokens.confirmRevoke')
+                              : t('tokens.confirmDelete')
                           }}
                         </span>
                         <ui-button
@@ -185,7 +197,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                           [disabled]="actingOnId() === token.id"
                           (click)="confirmAction(token)"
                         >
-                          Confirm
+                          {{ t('common.confirm') }}
                         </ui-button>
                         <ui-button
                           type="button"
@@ -194,7 +206,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                           [disabled]="actingOnId() === token.id"
                           (click)="cancelConfirm()"
                         >
-                          Cancel
+                          {{ t('common.cancel') }}
                         </ui-button>
                       </div>
                     } @else {
@@ -206,7 +218,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                             variant="outline"
                             (click)="requestConfirm(token, 'revoke')"
                           >
-                            Revoke
+                            {{ t('tokens.revoke') }}
                           </ui-button>
                         }
                         <ui-button
@@ -215,7 +227,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                           variant="destructive"
                           (click)="requestConfirm(token, 'delete')"
                         >
-                          Delete
+                          {{ t('common.delete') }}
                         </ui-button>
                       </div>
                     }
@@ -237,7 +249,9 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
       <section uiDrawerContent side="right" class="flex flex-col p-5">
         <div class="flex items-start justify-between gap-4">
           <h2 uiDrawerTitle>
-            {{ createdSecret() ? 'Token created' : 'New access token' }}
+            {{
+              createdSecret() ? t('tokens.createdTitle') : t('tokens.newTitle')
+            }}
           </h2>
           <ui-drawer-close (click)="resetCreateState()">
             <lmn-x-mark aria-hidden="true" [size]="16" />
@@ -247,7 +261,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
         @if (createdSecret(); as secret) {
           <div class="mt-6 flex flex-col gap-4">
             <p class="text-muted-foreground text-sm">
-              Copy this token now. You will not be able to view it again.
+              {{ t('tokens.copyNow') }}
             </p>
             <div
               class="border-border bg-muted rounded-lg border p-3 text-xs break-all select-all"
@@ -256,12 +270,10 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
             </div>
             <ui-button type="button" class="gap-2" (click)="copySecret()">
               <lmn-copy slot="leading" aria-hidden="true" [size]="16" />
-              {{ copied() ? 'Copied!' : 'Copy' }}
+              {{ copied() ? t('common.copied') : t('common.copy') }}
             </ui-button>
             <p class="text-muted-foreground text-xs">
-              Store it as <code>GLOSSA_TOKEN</code> in the agent's or CI's
-              secret storage — it is never shown again after you close this
-              panel.
+              {{ t('tokens.storeAs') }}
             </p>
           </div>
         } @else {
@@ -275,7 +287,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                 htmlFor="token-name"
                 [error]="createSubmitted() && !tokenName().trim()"
               >
-                Name
+                {{ t('common.name') }}
               </ui-label>
               <ui-input
                 id="token-name"
@@ -286,12 +298,14 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                 required
               />
               @if (createSubmitted() && !tokenName().trim()) {
-                <ui-error>A name is required.</ui-error>
+                <ui-error>{{ t('tokens.nameRequired') }}</ui-error>
               }
             </ui-form-field>
 
             <fieldset class="grid gap-3">
-              <legend class="text-sm font-medium">Scopes</legend>
+              <legend class="text-sm font-medium">
+                {{ t('tokens.scopes') }}
+              </legend>
               <label class="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -301,9 +315,9 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                   (change)="onReadChange($any($event.target).checked)"
                 />
                 <span>
-                  Read catalogs
+                  {{ t('tokens.read') }}
                   <span class="text-muted-foreground block text-xs">
-                    Discover the project and read its catalogs.
+                    {{ t('tokens.readHint') }}
                   </span>
                 </span>
               </label>
@@ -315,29 +329,28 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
                   (change)="onWriteChange($any($event.target).checked)"
                 />
                 <span>
-                  Write catalogs
+                  {{ t('tokens.write') }}
                   <span class="text-muted-foreground block text-xs">
-                    Includes read access, plus creating and updating catalog
-                    content.
+                    {{ t('tokens.writeHint') }}
                   </span>
                 </span>
               </label>
               @if (createSubmitted() && !scopeRead() && !scopeWrite()) {
-                <ui-error>At least one scope is required.</ui-error>
+                <ui-error>{{ t('tokens.scopeRequired') }}</ui-error>
               }
             </fieldset>
 
             <ui-form-field>
-              <ui-label htmlFor="token-expires">Expiration</ui-label>
+              <ui-label htmlFor="token-expires">{{
+                t('tokens.expiration')
+              }}</ui-label>
               <ui-input
                 id="token-expires"
                 type="date"
                 [value]="tokenExpiresAt()"
                 (valueChange)="tokenExpiresAt.set($event)"
               />
-              <ui-hint
-                >Optional. Leave blank for a token that never expires.</ui-hint
-              >
+              <ui-hint>{{ t('tokens.expirationHint') }}</ui-hint>
             </ui-form-field>
 
             @if (createError()) {
@@ -346,7 +359,7 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
 
             <div class="mt-auto flex justify-end pt-4">
               <ui-button type="submit" [disabled]="creating()">
-                {{ creating() ? 'Creating...' : 'Create token' }}
+                {{ creating() ? t('common.creating') : t('tokens.create') }}
               </ui-button>
             </div>
           </form>
@@ -356,6 +369,10 @@ const STATUS_LABEL: Record<ProjectTokenStatus, string> = {
   `,
 })
 export class AccessTokensPanel {
+  protected readonly i18n = injectI18n(i18n);
+  protected readonly t = this.i18n.t;
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
 
   private readonly http = inject(HttpClient);
@@ -413,7 +430,7 @@ export class AccessTokensPanel {
       );
       this.tokens.set(response.tokens);
     } catch {
-      this.loadError.set('Access tokens could not be loaded.');
+      this.loadError.set(this.t('tokens.loadError'));
     } finally {
       this.loading.set(false);
     }
@@ -481,7 +498,7 @@ export class AccessTokensPanel {
       this.tokens.update((tokens) => [...tokens, response.token]);
     } catch (error) {
       this.createError.set(
-        readTokenError(error, 'Token could not be created.'),
+        this.apiErrors.read(error, this.t('tokens.createError')),
       );
     } finally {
       this.creating.set(false);
@@ -551,11 +568,11 @@ export class AccessTokensPanel {
       this.confirming.set(null);
     } catch (error) {
       this.actionError.set(
-        readTokenError(
+        this.apiErrors.read(
           error,
           pending.action === 'revoke'
-            ? 'Token could not be revoked.'
-            : 'Token could not be deleted.',
+            ? this.t('tokens.revokeError')
+            : this.t('tokens.deleteError'),
         ),
       );
     } finally {
@@ -570,26 +587,14 @@ export class AccessTokensPanel {
   }
 
   protected statusLabel(status: ProjectTokenStatus): string {
-    return STATUS_LABEL[status];
+    return this.t(`tokens.${status}`);
   }
 
   protected formatDate(value: string): string {
-    return new Date(value).toLocaleDateString(undefined, {
+    return new Date(value).toLocaleDateString(this.i18n.locale(), {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
     });
   }
-}
-
-function readTokenError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
-    }
-  }
-
-  return fallback;
 }

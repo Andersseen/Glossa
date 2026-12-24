@@ -9,7 +9,7 @@ import { NgpTabList, provideTabListState } from 'ng-primitives/tabs';
   providers: [provideTabListState(), provideRovingFocusGroupState()],
   host: {
     class:
-      'inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground',
+      'flex h-10 w-fit max-w-full items-center justify-start overflow-x-auto rounded-md bg-muted p-1 text-muted-foreground',
   },
   hostDirectives: [NgpTabList],
   template: ` <ng-content /> `,

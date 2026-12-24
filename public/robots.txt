@@ -1,0 +1,5 @@
+# Glossa is a signed-in workspace: only its entry page is worth indexing.
+User-agent: *
+Disallow: /api/
+Disallow: /mcp
+Disallow: /projects

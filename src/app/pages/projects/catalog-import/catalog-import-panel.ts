@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,8 @@ import { firstValueFrom } from 'rxjs';
 import { LmnArrowUpTrayIcon } from 'lumen-icons/arrow-up-tray';
 import { LmnXMarkIcon } from 'lumen-icons/x-mark';
 
+import { injectApiErrors } from '../../../i18n/api-error';
+import { i18n } from '../../../i18n/i18n';
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
 import {
@@ -131,7 +134,7 @@ type Stage = 'select' | 'preview' | 'result';
       class="border-input hover:bg-muted focus-visible:ring-ring inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2"
     >
       <lmn-arrow-up-tray aria-hidden="true" [size]="16" />
-      Import catalogs
+      {{ t('import.title') }}
     </button>
 
     <ng-template #importDrawer>
@@ -142,7 +145,7 @@ type Stage = 'select' | 'preview' | 'result';
         class="flex w-[440px] max-w-[92vw] flex-col p-5"
       >
         <div class="flex items-start justify-between gap-4">
-          <h2 uiDrawerTitle>Import catalogs</h2>
+          <h2 uiDrawerTitle>{{ t('import.title') }}</h2>
           <ui-drawer-close (click)="resetState()">
             <lmn-x-mark aria-hidden="true" [size]="16" />
           </ui-drawer-close>
@@ -151,9 +154,7 @@ type Stage = 'select' | 'preview' | 'result';
         @if (stage() === 'result' && commitResult(); as result) {
           <div class="mt-6 flex flex-1 flex-col gap-4" aria-live="polite">
             <p class="text-sm font-medium">
-              {{ importedCount(result) }}
-              {{ importedCount(result) === 1 ? 'catalog' : 'catalogs' }}
-              imported
+              {{ t('import.imported', { count: importedCount(result) }) }}
             </p>
             <ul
               class="border-border divide-y overflow-hidden rounded-lg border text-sm"
@@ -163,27 +164,28 @@ type Stage = 'select' | 'preview' | 'result';
                   <span class="font-medium">{{ row.locale }}.json</span>
                   @if (row.status === 'imported') {
                     <span class="text-muted-foreground text-xs">
-                      {{ row.messageCount }} messages
+                      {{ t('import.messages', { count: row.messageCount }) }}
                     </span>
                   } @else {
                     <span class="text-destructive text-xs">{{
-                      row.error.message
+                      apiErrors.describe(row.error)
                     }}</span>
                   }
                 </li>
               }
             </ul>
             <p class="text-muted-foreground text-xs">
-              Next: open <strong>Delivery</strong> to enable public delivery, or
-              <strong>Access tokens</strong> to create a token for agents/CI.
+              {{ t('import.next') }}
             </p>
           </div>
         } @else {
           <div class="mt-6 flex flex-1 flex-col gap-5 overflow-y-auto">
             <p class="text-muted-foreground text-sm">
-              Import existing locale JSON files for this project's configured
-              locales ({{ project().locales.join(', ') }}). Nested structure and
-              MessageFormat syntax are preserved exactly.
+              {{
+                t('import.description', {
+                  locales: project().locales.join(', '),
+                })
+              }}
             </p>
 
             <div
@@ -195,7 +197,7 @@ type Stage = 'select' | 'preview' | 'result';
               (drop)="onDrop($event)"
             >
               <p class="text-muted-foreground text-sm">
-                Drag and drop JSON files here, or
+                {{ t('import.drop') }}
               </p>
               <ui-button
                 type="button"
@@ -203,7 +205,7 @@ type Stage = 'select' | 'preview' | 'result';
                 class="mt-3"
                 (click)="fileInput.click()"
               >
-                Choose files
+                {{ t('import.choose') }}
               </ui-button>
               <input
                 #fileInput
@@ -211,7 +213,7 @@ type Stage = 'select' | 'preview' | 'result';
                 accept=".json,application/json"
                 multiple
                 hidden
-                aria-label="Choose catalog JSON files"
+                [attr.aria-label]="t('import.chooseLabel')"
                 (change)="onFileInputChange($event)"
               />
             </div>
@@ -229,7 +231,7 @@ type Stage = 'select' | 'preview' | 'result';
                       <button
                         type="button"
                         class="text-muted-foreground hover:text-destructive focus-visible:ring-ring inline-flex size-6 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2"
-                        [attr.aria-label]="'Remove ' + file.fileName"
+                        [attr.aria-label]="t('hook.remove') + file.fileName"
                         (click)="removeFile(file.id)"
                       >
                         <lmn-x-mark aria-hidden="true" [size]="14" />
@@ -244,7 +246,7 @@ type Stage = 'select' | 'preview' | 'result';
                           [htmlFor]="'catalog-import-locale-' + file.id"
                           [error]="!file.locale"
                         >
-                          Locale
+                          {{ t('common.locale') }}
                         </ui-label>
                         <select
                           [id]="'catalog-import-locale-' + file.id"
@@ -260,7 +262,9 @@ type Stage = 'select' | 'preview' | 'result';
                             setLocale(file.id, $any($event.target).value)
                           "
                         >
-                          <option value="">Select a locale</option>
+                          <option value="">
+                            {{ t('import.selectLocale') }}
+                          </option>
                           @for (
                             locale of availableLocalesForFile(file.id);
                             track locale
@@ -273,8 +277,7 @@ type Stage = 'select' | 'preview' | 'result';
                         <ui-error
                           [id]="'catalog-import-locale-error-' + file.id"
                         >
-                          Choose one of this project's configured locales for
-                          this file.
+                          {{ t('import.selectLocaleHint') }}
                         </ui-error>
                       }
                     }
@@ -293,26 +296,34 @@ type Stage = 'select' | 'preview' | 'result';
                 [disabled]="!allFilesReady() || previewing()"
                 (click)="preview()"
               >
-                {{ previewing() ? 'Checking...' : 'Preview import' }}
+                {{
+                  previewing()
+                    ? t('import.checking')
+                    : t('import.previewAction')
+                }}
               </ui-button>
             }
 
             @if (stage() === 'preview') {
               <section class="grid gap-3">
-                <h3 class="text-sm font-semibold">Preview</h3>
+                <h3 class="text-sm font-semibold">{{ t('import.preview') }}</h3>
                 <div class="border-border overflow-x-auto rounded-lg border">
                   <table class="w-full min-w-[360px] text-left text-sm">
                     <thead>
                       <tr
                         class="border-border text-muted-foreground border-b text-xs uppercase"
                       >
-                        <th scope="col" class="px-3 py-2 font-medium">File</th>
                         <th scope="col" class="px-3 py-2 font-medium">
-                          Locale
+                          {{ t('import.file') }}
                         </th>
-                        <th scope="col" class="px-3 py-2 font-medium">Keys</th>
                         <th scope="col" class="px-3 py-2 font-medium">
-                          Status
+                          {{ t('common.locale') }}
+                        </th>
+                        <th scope="col" class="px-3 py-2 font-medium">
+                          {{ t('import.keys') }}
+                        </th>
+                        <th scope="col" class="px-3 py-2 font-medium">
+                          {{ t('common.status') }}
                         </th>
                       </tr>
                     </thead>
@@ -335,10 +346,12 @@ type Stage = 'select' | 'preview' | 'result';
                               </ui-badge>
                             } @else if (row.status === 'existing') {
                               <ui-badge variant="secondary">
-                                Replace existing
+                                {{ t('import.replaceExisting') }}
                               </ui-badge>
                             } @else {
-                              <ui-badge variant="outline">New</ui-badge>
+                              <ui-badge variant="outline">{{
+                                t('import.new')
+                              }}</ui-badge>
                             }
                           </td>
                         </tr>
@@ -361,11 +374,12 @@ type Stage = 'select' | 'preview' | 'result';
                       "
                     />
                     <span>
-                      Replace the existing
-                      <code>{{ row.locale }}.json</code> catalog ({{
-                        row.existingMessageCount
+                      {{
+                        t('import.replaceConfirm', {
+                          locale: row.locale,
+                          count: row.existingMessageCount,
+                        })
                       }}
-                      messages currently stored).
                     </span>
                   </label>
                 }
@@ -381,14 +395,16 @@ type Stage = 'select' | 'preview' | 'result';
                     [disabled]="importing()"
                     (click)="backToSelect()"
                   >
-                    Back
+                    {{ t('common.back') }}
                   </ui-button>
                   <ui-button
                     type="button"
                     [disabled]="!canCommit() || importing()"
                     (click)="commit()"
                   >
-                    {{ importing() ? 'Importing...' : 'Import' }}
+                    {{
+                      importing() ? t('import.importing') : t('import.action')
+                    }}
                   </ui-button>
                 </div>
               </section>
@@ -400,6 +416,9 @@ type Stage = 'select' | 'preview' | 'result';
   `,
 })
 export class CatalogImportPanel {
+  protected readonly t = injectT(i18n);
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
   readonly project = input.required<CatalogImportProject>();
   readonly imported = output<void>();
@@ -564,7 +583,7 @@ export class CatalogImportPanel {
             fileName,
             locale: result.locale,
             ok: false,
-            errorMessage: result.error.message,
+            errorMessage: this.apiErrors.describe(result.error),
           };
         }
 
@@ -602,7 +621,7 @@ export class CatalogImportPanel {
       this.stage.set('preview');
     } catch (error) {
       this.previewError.set(
-        readImportError(error, 'Catalogs could not be previewed.'),
+        this.apiErrors.read(error, this.t('import.previewError')),
       );
     } finally {
       this.previewing.set(false);
@@ -653,11 +672,11 @@ export class CatalogImportPanel {
         error.error?.results
       ) {
         this.commitError.set(
-          summarizeCommitFailure(error.error as ImportCommitApiResponse),
+          this.summarizeCommitFailure(error.error as ImportCommitApiResponse),
         );
       } else {
         this.commitError.set(
-          readImportError(error, 'Catalogs could not be imported.'),
+          this.apiErrors.read(error, this.t('import.error')),
         );
       }
     } finally {
@@ -701,10 +720,10 @@ export class CatalogImportPanel {
         try {
           content = JSON.parse(rawText);
         } catch {
-          parseError = 'Invalid JSON.';
+          parseError = this.t('import.invalidJson');
         }
       } catch {
-        parseError = 'File could not be read.';
+        parseError = this.t('import.unreadable');
       }
 
       if (
@@ -713,7 +732,7 @@ export class CatalogImportPanel {
           content === null ||
           Array.isArray(content))
       ) {
-        parseError = 'Catalog root must be an object.';
+        parseError = this.t('import.notObject');
       }
 
       let locale = '';
@@ -741,36 +760,24 @@ export class CatalogImportPanel {
     this.files.update((files) => [...files, ...added]);
     this.invalidatePreview();
   }
-}
 
-function summarizeCommitFailure(body: ImportCommitApiResponse): string {
-  const failed = body.results.filter(
-    (row) =>
-      row.status === 'failed' &&
-      row.error.code !== 'CATALOG_IMPORT_NOT_ATTEMPTED',
-  );
+  private summarizeCommitFailure(body: ImportCommitApiResponse): string {
+    const failed = body.results.filter(
+      (row) =>
+        row.status === 'failed' &&
+        row.error.code !== 'CATALOG_IMPORT_NOT_ATTEMPTED',
+    );
 
-  if (failed.length === 0) {
-    return 'Import could not be completed. Re-run preview and try again.';
-  }
-
-  return failed
-    .filter(
-      (row): row is Extract<ImportCommitApiResult, { status: 'failed' }> =>
-        row.status === 'failed',
-    )
-    .map((row) => `${row.locale}: ${row.error.message}`)
-    .join(' ');
-}
-
-function readImportError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
+    if (failed.length === 0) {
+      return this.t('import.incomplete');
     }
-  }
 
-  return fallback;
+    return failed
+      .filter(
+        (row): row is Extract<ImportCommitApiResult, { status: 'failed' }> =>
+          row.status === 'failed',
+      )
+      .map((row) => `${row.locale}: ${this.apiErrors.describe(row.error)}`)
+      .join(' ');
+  }
 }
