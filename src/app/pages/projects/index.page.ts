@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
@@ -13,6 +14,7 @@ import { LmnFolderIcon } from 'lumen-icons/folder';
 import { LmnPlusIcon } from 'lumen-icons/plus';
 import { firstValueFrom } from 'rxjs';
 
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import { EmptyState } from '../../layout/empty-state';
@@ -58,13 +60,13 @@ type Project = {
   template: `
     <app-shell>
       <app-page-header
-        title="Projects"
-        description="Manage translation catalogs across your applications."
+        [title]="t('nav.projects')"
+        [description]="t('projects.description')"
       >
         @if (canWrite()) {
           <a routerLink="/projects/new" [class]="newProjectClass">
             <lmn-plus aria-hidden="true" [size]="16" />
-            New project
+            {{ t('projects.new') }}
           </a>
         }
       </app-page-header>
@@ -74,13 +76,16 @@ type Project = {
           class="border-border bg-muted mt-6 rounded-lg border px-4 py-3 text-sm"
           role="status"
         >
-          Project <strong>{{ deleted }}</strong> was deleted.
+          {{ t('projects.deleted', { name: deleted }) }}
         </p>
       }
 
       <div class="mt-10" [move]="'fade-up'">
         @if (loading()) {
-          <div class="grid gap-4 sm:grid-cols-2" aria-label="Loading projects">
+          <div
+            class="grid gap-4 sm:grid-cols-2"
+            [attr.aria-label]="t('projects.loading')"
+          >
             <ui-card>
               <ui-card-header>
                 <ui-skeleton height="1.25rem" width="45%" />
@@ -106,8 +111,8 @@ type Project = {
           <p class="text-destructive text-sm">{{ error() }}</p>
         } @else if (projects().length === 0) {
           <app-empty-state
-            title="No projects yet"
-            description="Create the first managed project to start defining locales."
+            [title]="t('projects.empty')"
+            [description]="t('projects.emptyDescription')"
           >
             <lmn-folder
               slot="icon"
@@ -116,7 +121,7 @@ type Project = {
             />
             @if (canWrite()) {
               <a routerLink="/projects/new" [class]="emptyActionClass">
-                New project
+                {{ t('projects.new') }}
               </a>
             }
           </app-empty-state>
@@ -140,9 +145,13 @@ type Project = {
                     <dl
                       class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm"
                     >
-                      <dt class="text-muted-foreground">Source</dt>
+                      <dt class="text-muted-foreground">
+                        {{ t('common.source') }}
+                      </dt>
                       <dd class="font-medium">{{ project.sourceLocale }}</dd>
-                      <dt class="text-muted-foreground">Locales</dt>
+                      <dt class="text-muted-foreground">
+                        {{ t('common.locales') }}
+                      </dt>
                       <dd class="flex flex-wrap gap-1.5">
                         @for (locale of project.locales; track locale) {
                           <ui-badge variant="secondary">{{ locale }}</ui-badge>
@@ -160,6 +169,8 @@ type Project = {
   `,
 })
 export default class ProjectsIndexPage {
+  protected readonly t = injectT(i18n);
+
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthClient);
   private readonly router = inject(Router);
@@ -214,7 +225,7 @@ export default class ProjectsIndexPage {
       );
       this.projects.set(response.projects);
     } catch {
-      this.error.set('Projects could not be loaded.');
+      this.error.set(this.t('projects.loadError'));
     } finally {
       this.loading.set(false);
     }

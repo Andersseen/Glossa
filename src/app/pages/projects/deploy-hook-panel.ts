@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { injectI18n } from '@etyma/angular';
+import { HttpClient } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -10,6 +11,8 @@ import {
 } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 
+import { injectApiErrors } from '../../i18n/api-error';
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { UiBadge } from '../../ui/badge';
 import { UiButton } from '../../ui/button';
@@ -81,35 +84,39 @@ type TestState =
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="mt-10" aria-labelledby="static-rebuild-heading">
-      <h3 id="static-rebuild-heading" class="text-sm font-semibold">
-        Static site rebuild
-      </h3>
+      <h2 id="static-rebuild-heading" class="text-sm font-semibold">
+        {{ t('hook.title') }}
+      </h2>
 
       @if (!isAdmin()) {
         <p class="text-muted-foreground mt-1 text-xs">
-          Automatic rebuilds for static sites are managed by project admins.
+          {{ t('hook.adminOnly') }}
         </p>
       } @else if (loading()) {
-        <p class="text-muted-foreground mt-3 text-sm">Loading deploy hook…</p>
+        <p class="text-muted-foreground mt-3 text-sm">
+          {{ t('hook.loading') }}
+        </p>
       } @else if (loadError()) {
         <ui-error class="mt-3">{{ loadError() }}</ui-error>
       } @else {
         @if (configuredHook(); as hook) {
           <div class="border-border mt-3 rounded-lg border p-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <p class="text-sm font-medium">Cloudflare Deploy Hook</p>
+              <p class="text-sm font-medium">{{ t('hook.name') }}</p>
               <ui-badge [variant]="hook.enabled ? 'solid' : 'secondary'">
                 {{
                   hook.enabled
-                    ? 'Configured · Enabled'
-                    : 'Configured · Disabled'
+                    ? t('hook.configuredEnabled')
+                    : t('hook.configuredDisabled')
                 }}
               </ui-badge>
             </div>
 
             <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
               <div class="sm:col-span-2">
-                <dt class="text-muted-foreground text-xs">Endpoint</dt>
+                <dt class="text-muted-foreground text-xs">
+                  {{ t('hook.endpoint') }}
+                </dt>
                 <dd class="mt-1">
                   <code
                     class="text-xs break-all"
@@ -121,18 +128,20 @@ type TestState =
               </div>
               <div>
                 <dt class="text-muted-foreground text-xs">
-                  Last deployment trigger
+                  {{ t('hook.lastTrigger') }}
                 </dt>
                 <dd class="mt-1">
                   {{
                     hook.lastAttemptAt
                       ? formatDate(hook.lastAttemptAt)
-                      : 'Never'
+                      : t('common.never')
                   }}
                 </dd>
               </div>
               <div>
-                <dt class="text-muted-foreground text-xs">Last result</dt>
+                <dt class="text-muted-foreground text-xs">
+                  {{ t('hook.lastResult') }}
+                </dt>
                 <dd class="mt-1" data-testid="deploy-hook-last-result">
                   {{ lastResult() }}
                 </dd>
@@ -146,7 +155,11 @@ type TestState =
                 [disabled]="busy()"
                 (click)="test()"
               >
-                {{ testState().kind === 'testing' ? 'Testing…' : 'Test hook' }}
+                {{
+                  testState().kind === 'testing'
+                    ? t('hook.testing')
+                    : t('hook.test')
+                }}
               </ui-button>
               <ui-button
                 type="button"
@@ -155,7 +168,7 @@ type TestState =
                 [disabled]="busy()"
                 (click)="setEnabled(!hook.enabled)"
               >
-                {{ hook.enabled ? 'Disable' : 'Enable' }}
+                {{ hook.enabled ? t('hook.disable') : t('hook.enable') }}
               </ui-button>
               <button
                 type="button"
@@ -164,11 +177,13 @@ type TestState =
                 (click)="resetForm()"
                 [class]="outlineSmallButtonClass"
               >
-                Replace hook
+                {{ t('hook.replace') }}
               </button>
               @if (confirmingRemove()) {
                 <span class="flex items-center gap-2">
-                  <span class="text-xs font-medium">Remove the hook?</span>
+                  <span class="text-xs font-medium">{{
+                    t('hook.confirmRemove')
+                  }}</span>
                   <ui-button
                     type="button"
                     size="sm"
@@ -176,7 +191,7 @@ type TestState =
                     [disabled]="busy()"
                     (click)="remove()"
                   >
-                    Confirm remove
+                    {{ t('hook.confirmRemoveAction') }}
                   </ui-button>
                   <ui-button
                     type="button"
@@ -185,7 +200,7 @@ type TestState =
                     [disabled]="busy()"
                     (click)="confirmingRemove.set(false)"
                   >
-                    Cancel
+                    {{ t('common.cancel') }}
                   </ui-button>
                 </span>
               } @else {
@@ -196,7 +211,7 @@ type TestState =
                   [disabled]="busy()"
                   (click)="confirmingRemove.set(true)"
                 >
-                  Remove
+                  {{ t('hook.remove') }}
                 </ui-button>
               }
             </div>
@@ -208,10 +223,10 @@ type TestState =
             >
               @switch (testState().kind) {
                 @case ('testing') {
-                  Testing…
+                  {{ t('hook.testing') }}
                 }
                 @case ('succeeded') {
-                  Deployment triggered.
+                  {{ t('hook.triggered') }}
                 }
                 @case ('failed') {
                   <span class="text-error">{{ testMessage() }}</span>
@@ -223,10 +238,9 @@ type TestState =
           <div
             class="border-border mt-3 rounded-lg border border-dashed px-5 py-6"
           >
-            <p class="text-sm font-medium">No deploy hook configured.</p>
+            <p class="text-sm font-medium">{{ t('hook.empty') }}</p>
             <p class="text-muted-foreground mt-1 max-w-lg text-sm">
-              For static sites, Glossa can trigger a new Cloudflare build after
-              translation content changes.
+              {{ t('hook.emptyHint') }}
             </p>
             <button
               type="button"
@@ -235,7 +249,7 @@ type TestState =
               (click)="resetForm()"
               [class]="solidButtonClass"
             >
-              Configure Cloudflare hook
+              {{ t('hook.configure') }}
             </button>
           </div>
         }
@@ -255,12 +269,11 @@ type TestState =
       >
         <h2 uiDrawerTitle>
           {{
-            configuredHook() ? 'Replace deploy hook' : 'Configure deploy hook'
+            configuredHook() ? t('hook.replaceTitle') : t('hook.configureTitle')
           }}
         </h2>
         <p uiDrawerDescription class="mt-2">
-          Glossa sends a POST to this URL about 20 seconds after the last
-          translation change, so your static site rebuilds with the new content.
+          {{ t('hook.explain') }}
         </p>
 
         <form
@@ -270,7 +283,7 @@ type TestState =
         >
           <ui-form-field>
             <ui-label htmlFor="deploy-hook-url" [error]="!!formError()">
-              Cloudflare Deploy Hook URL
+              {{ t('hook.url') }}
             </ui-label>
             <ui-input
               id="deploy-hook-url"
@@ -290,14 +303,12 @@ type TestState =
               <ui-error id="deploy-hook-url-error">{{ formError() }}</ui-error>
             }
             <ui-hint id="deploy-hook-url-hint">
-              The hook URL is a secret. It is stored server-side and will not be
-              displayed again after saving.
+              {{ t('hook.secret') }}
             </ui-hint>
           </ui-form-field>
 
           <p class="text-muted-foreground text-xs">
-            Find it in Cloudflare → Workers &amp; Pages → your project →
-            Settings → Builds → Deploy Hooks.
+            {{ t('hook.where') }}
           </p>
 
           <div class="mt-auto flex justify-end gap-3 pt-4">
@@ -306,10 +317,10 @@ type TestState =
               [class]="cancelButtonClass"
               (click)="resetForm()"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </ui-drawer-close>
             <ui-button type="submit" [disabled]="saving()">
-              {{ saving() ? 'Saving…' : 'Save hook' }}
+              {{ saving() ? t('common.savingShort') : t('hook.save') }}
             </ui-button>
           </div>
         </form>
@@ -318,6 +329,10 @@ type TestState =
   `,
 })
 export class DeployHookPanel {
+  protected readonly i18n = injectI18n(i18n);
+  protected readonly t = this.i18n.t;
+  protected readonly apiErrors = injectApiErrors();
+
   readonly projectSlug = input.required<string>();
 
   private readonly http = inject(HttpClient);
@@ -367,14 +382,14 @@ export class DeployHookPanel {
     const hook = this.configuredHook();
 
     if (!hook?.lastAttemptAt) {
-      return 'No trigger yet';
+      return this.t('hook.noTrigger');
     }
 
     if (!hook.lastError) {
-      return `Succeeded · HTTP ${hook.lastStatusCode}`;
+      return this.t('hook.succeeded', { status: String(hook.lastStatusCode) });
     }
 
-    return describeFailure(hook.lastError, hook.lastStatusCode);
+    return this.describeFailure(hook.lastError, hook.lastStatusCode);
   });
 
   constructor() {
@@ -398,7 +413,7 @@ export class DeployHookPanel {
       );
       this.hook.set(response.deployHook);
     } catch {
-      this.loadError.set('The deploy hook could not be loaded.');
+      this.loadError.set(this.t('hook.loadError'));
     } finally {
       this.loading.set(false);
     }
@@ -425,7 +440,7 @@ export class DeployHookPanel {
     const url = this.hookUrl().trim();
 
     if (!url) {
-      this.formError.set('Paste the deploy hook URL from Cloudflare.');
+      this.formError.set(this.t('hook.urlRequired'));
       return;
     }
 
@@ -447,9 +462,7 @@ export class DeployHookPanel {
       this.hookUrl.set('');
       close();
     } catch (error) {
-      this.formError.set(
-        readApiMessage(error, 'The deploy hook could not be saved.'),
-      );
+      this.formError.set(this.apiErrors.read(error, this.t('hook.saveError')));
     } finally {
       this.saving.set(false);
     }
@@ -461,14 +474,14 @@ export class DeployHookPanel {
         this.http.put<{ deployHook: DeployHookView }>(this.endpoint, {
           enabled,
         }),
-      'The deploy hook could not be updated.',
+      this.t('hook.updateError'),
     );
   }
 
   protected async remove(): Promise<void> {
     await this.mutate(
       () => this.http.delete<{ deployHook: DeployHookView }>(this.endpoint),
-      'The deploy hook could not be removed.',
+      this.t('hook.removeError'),
     );
     this.confirmingRemove.set(false);
   }
@@ -491,7 +504,7 @@ export class DeployHookPanel {
           ? { kind: 'succeeded' }
           : {
               kind: 'failed',
-              message: describeTestFailure(
+              message: this.describeTestFailure(
                 response.error ?? 'http_error',
                 response.statusCode ?? null,
               ),
@@ -500,13 +513,13 @@ export class DeployHookPanel {
     } catch (error) {
       this.testState.set({
         kind: 'failed',
-        message: readApiMessage(error, 'The deploy hook could not be tested.'),
+        message: this.apiErrors.read(error, this.t('hook.testError')),
       });
     }
   }
 
   protected formatDate(value: string): string {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
     }).format(new Date(value));
@@ -528,54 +541,42 @@ export class DeployHookPanel {
       this.hook.set(response.deployHook);
       this.testState.set({ kind: 'idle' });
     } catch (error) {
-      this.actionError.set(readApiMessage(error, fallback));
+      this.actionError.set(this.apiErrors.read(error, fallback));
     } finally {
       this.updating.set(false);
     }
   }
-}
 
-function describeFailure(
-  error: DeployHookFailure,
-  statusCode: number | null,
-): string {
-  switch (error) {
-    case 'timeout':
-      return 'Deploy hook timed out';
-    case 'network_error':
-      return 'Deploy hook failed · could not reach Cloudflare';
-    case 'http_error':
-      return statusCode
-        ? `Deploy hook failed · HTTP ${statusCode}`
-        : 'Deploy hook failed';
-  }
-}
-
-/** Test-button copy: says what happened, and that content is unaffected either way. */
-function describeTestFailure(
-  error: DeployHookFailure,
-  statusCode: number | null,
-): string {
-  const what =
-    error === 'timeout'
-      ? 'Deploy hook timed out.'
-      : error === 'network_error'
-        ? 'Deploy hook failed: Cloudflare could not be reached.'
-        : statusCode
-          ? `Deploy hook failed. The deploy hook returned HTTP ${statusCode}.`
-          : 'Deploy hook failed.';
-
-  return `${what} Your translations were saved normally.`;
-}
-
-function readApiMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const message = error.error?.error?.message;
-
-    if (typeof message === 'string') {
-      return message;
+  private describeFailure(
+    error: DeployHookFailure,
+    statusCode: number | null,
+  ): string {
+    switch (error) {
+      case 'timeout':
+        return this.t('hook.timeout');
+      case 'network_error':
+        return this.t('hook.network');
+      case 'http_error':
+        return statusCode
+          ? this.t('hook.httpFailed', { status: String(statusCode) })
+          : this.t('hook.failed');
     }
   }
 
-  return fallback;
+  /** Test-button copy: says what happened, and that content is unaffected either way. */
+  private describeTestFailure(
+    error: DeployHookFailure,
+    statusCode: number | null,
+  ): string {
+    switch (error) {
+      case 'timeout':
+        return this.t('hook.testTimeout');
+      case 'network_error':
+        return this.t('hook.testNetwork');
+      case 'http_error':
+        return statusCode
+          ? this.t('hook.testHttp', { status: String(statusCode) })
+          : this.t('hook.testFailed');
+    }
+  }
 }

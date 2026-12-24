@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   output,
 } from '@angular/core';
 
+import { i18n } from '../../../i18n/i18n';
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
 import { UiError, UiFormField, UiHint, UiLabel } from '../../../ui/form-field';
@@ -48,10 +50,12 @@ type Drafts = Record<string, { value: string; base: string }>;
   template: `
     <div class="grid gap-6">
       <div>
-        <p class="text-muted-foreground text-xs font-medium">Translation key</p>
-        <h3 class="mt-1 font-mono text-base font-semibold break-all">
+        <p class="text-muted-foreground text-xs font-medium">
+          {{ t('workspace.translationKey') }}
+        </p>
+        <h2 class="mt-1 font-mono text-base font-semibold break-all">
           {{ entry().key }}
-        </h3>
+        </h2>
         <p class="mt-2 flex flex-wrap items-center gap-2">
           @if (entry().complete) {
             <ui-badge variant="secondary">
@@ -61,7 +65,7 @@ type Drafts = Record<string, { value: string; base: string }>;
             <ui-badge variant="outline">
               {{ entry().translatedCount }} / {{ entry().totalLocales }}
             </ui-badge>
-            <ui-badge variant="destructive">Missing</ui-badge>
+            <ui-badge variant="destructive">{{ t('common.missing') }}</ui-badge>
           }
         </p>
       </div>
@@ -76,10 +80,14 @@ type Drafts = Record<string, { value: string; base: string }>;
                   {{ field.locale }}
                 </span>
                 @if (field.isSource) {
-                  <ui-badge variant="outline">Source</ui-badge>
+                  <ui-badge variant="outline">{{
+                    t('common.source')
+                  }}</ui-badge>
                 }
                 @if (!field.exists) {
-                  <ui-badge variant="secondary">Not translated</ui-badge>
+                  <ui-badge variant="secondary">{{
+                    t('workspace.notTranslated')
+                  }}</ui-badge>
                 }
               </span>
             </ui-label>
@@ -93,8 +101,7 @@ type Drafts = Record<string, { value: string; base: string }>;
             />
             @if (field.changedMeanwhile) {
               <ui-hint>
-                Someone else saved a different text: “{{ field.original }}”.
-                Saving replaces it with yours.
+                {{ t('workspace.changedMeanwhile', { text: field.original }) }}
               </ui-hint>
             }
           </ui-form-field>
@@ -108,12 +115,11 @@ type Drafts = Record<string, { value: string; base: string }>;
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-muted-foreground text-sm" aria-live="polite">
           @if (saving()) {
-            Saving...
+            {{ t('common.saving') }}
           } @else if (saved()) {
-            Saved
+            {{ t('common.saved') }}
           } @else if (canWrite() && dirtyLocales().length > 0) {
-            {{ dirtyLocales().length }} unsaved
-            {{ dirtyLocales().length === 1 ? 'change' : 'changes' }}
+            {{ t('workspace.unsaved', { count: dirtyLocales().length }) }}
           }
         </p>
         @if (canWrite()) {
@@ -122,7 +128,7 @@ type Drafts = Record<string, { value: string; base: string }>;
             [disabled]="saving() || dirtyLocales().length === 0"
             (click)="submit()"
           >
-            {{ saving() ? 'Saving...' : 'Save' }}
+            {{ saving() ? t('common.saving') : t('common.save') }}
           </ui-button>
         }
       </div>
@@ -130,6 +136,8 @@ type Drafts = Record<string, { value: string; base: string }>;
   `,
 })
 export class TranslationKeyEditor {
+  protected readonly t = injectT(i18n);
+
   readonly entry = input.required<TranslationEntry>();
   readonly sourceLocale = input.required<string>();
   readonly locales = input.required<readonly string[]>();

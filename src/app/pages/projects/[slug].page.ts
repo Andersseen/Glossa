@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,7 @@ import { MOVEMENT_DIRECTIVES } from 'angular-movement';
 import { LmnDocumentTextIcon } from 'lumen-icons/document-text';
 import { firstValueFrom } from 'rxjs';
 
+import { i18n } from '../../i18n/i18n';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import { confirmLeavingUnsaved } from '../../layout/unsaved-changes';
@@ -83,7 +85,10 @@ export const routeMeta: RouteMeta = {
   template: `
     <app-shell>
       @if (loading()) {
-        <div class="grid max-w-4xl gap-8" aria-label="Loading project">
+        <div
+          class="grid max-w-4xl gap-8"
+          [attr.aria-label]="t('project.loading')"
+        >
           <ui-skeleton width="14rem" height="1rem" />
           <div class="grid gap-3">
             <ui-skeleton width="9rem" height="1rem" />
@@ -104,7 +109,9 @@ export const routeMeta: RouteMeta = {
         <ui-breadcrumbs>
           <ui-breadcrumb-list>
             <ui-breadcrumb-item>
-              <ui-breadcrumb-link href="/projects">Projects</ui-breadcrumb-link>
+              <ui-breadcrumb-link href="/projects">{{
+                t('nav.projects')
+              }}</ui-breadcrumb-link>
             </ui-breadcrumb-item>
             <ui-breadcrumb-separator />
             <ui-breadcrumb-item>
@@ -116,7 +123,7 @@ export const routeMeta: RouteMeta = {
         <app-page-header
           class="mt-8"
           [title]="project.name"
-          description="Project workspace for locale configuration and catalogs."
+          [description]="t('project.description')"
           [move]="'fade-up'"
         >
           <p slot="meta" class="text-muted-foreground mt-2 text-sm">
@@ -129,29 +136,41 @@ export const routeMeta: RouteMeta = {
           [value]="activeTab()"
           (valueChange)="onTabChange($event)"
         >
-          <ui-tabs-list aria-label="Project sections">
-            <ui-tabs-trigger value="overview">Overview</ui-tabs-trigger>
+          <ui-tabs-list [attr.aria-label]="t('project.sections')">
+            <ui-tabs-trigger value="overview">{{
+              t('project.overview')
+            }}</ui-tabs-trigger>
             <ui-tabs-trigger value="translations">
-              Translations
+              {{ t('project.translations') }}
             </ui-tabs-trigger>
-            <ui-tabs-trigger value="tokens">Access tokens</ui-tabs-trigger>
-            <ui-tabs-trigger value="delivery">Delivery</ui-tabs-trigger>
-            <ui-tabs-trigger value="settings">Settings</ui-tabs-trigger>
+            <ui-tabs-trigger value="tokens">{{
+              t('project.tokens')
+            }}</ui-tabs-trigger>
+            <ui-tabs-trigger value="delivery">{{
+              t('project.delivery')
+            }}</ui-tabs-trigger>
+            <ui-tabs-trigger value="settings">{{
+              t('project.settings')
+            }}</ui-tabs-trigger>
           </ui-tabs-list>
 
           <ui-tabs-content value="overview" class="mt-8">
             <section [move]="'fade-up'">
-              <h2 class="text-xl font-semibold">Overview</h2>
+              <h2 class="text-xl font-semibold">{{ t('project.overview') }}</h2>
               <ui-separator class="my-4" />
               <dl class="grid gap-6 sm:grid-cols-2">
                 <div>
-                  <dt class="text-muted-foreground text-sm">Source locale</dt>
+                  <dt class="text-muted-foreground text-sm">
+                    {{ t('common.sourceLocale') }}
+                  </dt>
                   <dd class="mt-2 text-lg font-semibold">
                     {{ project.sourceLocale }}
                   </dd>
                 </div>
                 <div>
-                  <dt class="text-muted-foreground text-sm">Locales</dt>
+                  <dt class="text-muted-foreground text-sm">
+                    {{ t('common.locales') }}
+                  </dt>
                   <dd class="mt-2 flex flex-wrap gap-2">
                     @for (locale of project.locales; track locale) {
                       <ui-badge variant="secondary">{{ locale }}</ui-badge>
@@ -164,10 +183,11 @@ export const routeMeta: RouteMeta = {
             <section class="mt-10" [move]="'fade-up'">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 class="text-xl font-semibold">Catalogs</h2>
+                  <h2 class="text-xl font-semibold">
+                    {{ t('project.catalogs') }}
+                  </h2>
                   <p class="text-muted-foreground mt-1 text-sm">
-                    Advanced JSON catalogs. For everyday translation work, use
-                    the Translations tab.
+                    {{ t('project.catalogsHint') }}
                   </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
@@ -177,7 +197,7 @@ export const routeMeta: RouteMeta = {
                       download
                       [class]="exportLinkClass"
                     >
-                      Export project
+                      {{ t('project.export') }}
                     </a>
                   }
                   @if (canWrite()) {
@@ -212,13 +232,19 @@ export const routeMeta: RouteMeta = {
                     </div>
                     <div>
                       @if (catalog.source) {
-                        <ui-badge variant="outline">Source locale</ui-badge>
+                        <ui-badge variant="outline">{{
+                          t('common.sourceLocale')
+                        }}</ui-badge>
                       }
                     </div>
                     @if (catalog.ready) {
-                      <ui-badge variant="solid">Ready</ui-badge>
+                      <ui-badge variant="solid">{{
+                        t('common.ready')
+                      }}</ui-badge>
                     } @else {
-                      <ui-badge variant="secondary">Not created</ui-badge>
+                      <ui-badge variant="secondary">{{
+                        t('common.notCreated')
+                      }}</ui-badge>
                     }
                   </a>
                 }
@@ -263,6 +289,8 @@ export const routeMeta: RouteMeta = {
   `,
 })
 export default class ProjectDetailPage {
+  protected readonly t = injectT(i18n);
+
   private readonly auth = inject(AuthClient);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
@@ -400,7 +428,7 @@ export default class ProjectDetailPage {
     const slug = this.route.snapshot.paramMap.get('slug');
 
     if (!slug) {
-      this.error.set('Project slug is missing.');
+      this.error.set(this.t('project.missingSlug'));
       this.loading.set(false);
       return;
     }
@@ -421,7 +449,7 @@ export default class ProjectDetailPage {
       this.project.set(projectResponse.project);
       this.catalogs.set(catalogsResponse.catalogs);
     } catch {
-      this.error.set('Project could not be loaded.');
+      this.error.set(this.t('project.loadError'));
     } finally {
       this.loading.set(false);
     }

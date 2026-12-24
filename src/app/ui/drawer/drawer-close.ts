@@ -5,8 +5,10 @@ import {
   inject,
   input,
 } from '@angular/core';
+import { injectT } from '@etyma/angular';
 import { NgpDialogRef } from 'ng-primitives/dialog';
 
+import { i18n } from '../../i18n/i18n';
 import { cn } from '../utils';
 
 const BASE_CLASS =
@@ -25,12 +27,13 @@ const BASE_CLASS =
   },
   template: `
     <ng-content />
-    @if (srLabel()) {
-      <span class="sr-only">{{ srLabel() }}</span>
+    @if (label()) {
+      <span class="sr-only">{{ label() }}</span>
     }
   `,
 })
 export class UiDrawerClose {
+  private readonly t = injectT(i18n);
   private readonly dialogRef = inject(NgpDialogRef);
 
   /** Replaces the icon-button defaults — e.g. a `buttonVariants(...)` string for a text action. */
@@ -39,7 +42,10 @@ export class UiDrawerClose {
    * Screen-reader-only name, for the icon-only default. Set it to `''` when the projected content
    * is already the accessible name (a "Cancel" action), so the name is not doubled up.
    */
-  readonly srLabel = input<string>('Close');
+  readonly srLabel = input<string>();
+  protected readonly label = computed(
+    () => this.srLabel() ?? this.t('common.close'),
+  );
 
   protected readonly classes = computed(() => cn(this.class() || BASE_CLASS));
 

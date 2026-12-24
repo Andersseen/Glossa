@@ -18,7 +18,7 @@
     "preview:cf": "pnpm schema:sync --local && wrangler pages dev dist/analog/public --compatibility-date=2026-08-25",
     "deploy:cf": "pnpm build:cf && pnpm schema:sync --remote && wrangler pages deploy dist/analog/public --project-name=glossa",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && ngc -p tsconfig.app.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",

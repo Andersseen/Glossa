@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { injectT } from '@etyma/angular';
 import { NgpBreadcrumbEllipsis } from 'ng-primitives/breadcrumbs';
+
+import { i18n } from '../../i18n/i18n';
 
 @Component({
   selector: 'ui-breadcrumb-ellipsis',
@@ -10,7 +13,7 @@ import { NgpBreadcrumbEllipsis } from 'ng-primitives/breadcrumbs';
     <span
       ngpBreadcrumbEllipsis
       class="flex h-9 w-9 items-center justify-center"
-      aria-label="More"
+      [attr.aria-label]="t('common.more')"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -32,4 +35,6 @@ import { NgpBreadcrumbEllipsis } from 'ng-primitives/breadcrumbs';
     </span>
   `,
 })
-export class UiBreadcrumbEllipsis {}
+export class UiBreadcrumbEllipsis {
+  protected readonly t = injectT(i18n);
+}

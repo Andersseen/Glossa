@@ -79,9 +79,11 @@ test('a target-only extra key is listed in Analysis, not treated as missing', as
   await page.getByRole('button', { name: 'Analysis', exact: true }).click();
 
   await page.getByRole('button', { name: 'Español' }).click();
-  await expect(page.getByRole('button', { name: 'Missing 0' })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Missing 0', exact: true }),
+  ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Extra 1' }).click();
+  await page.getByRole('button', { name: 'Extra 1', exact: true }).click();
   await expect(page.getByText('legacy.banner', { exact: true })).toBeVisible();
 });
 

@@ -1,3 +1,4 @@
+import { injectT } from '@etyma/angular';
 import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+import { i18n } from '../../../i18n/i18n';
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
 import { UiError } from '../../../ui/form-field';
@@ -40,7 +42,7 @@ const ISSUE_TAB_BASE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (loading()) {
-      <div class="grid gap-4" aria-label="Loading translation analysis">
+      <div class="grid gap-4" [attr.aria-label]="t('analysis.loading')">
         <ui-skeleton width="18rem" height="1.25rem" />
         <ui-skeleton width="100%" height="12rem" />
       </div>
@@ -48,7 +50,7 @@ const ISSUE_TAB_BASE =
       <div class="grid justify-items-start gap-3">
         <ui-error>{{ loadError() }}</ui-error>
         <ui-button type="button" variant="outline" (click)="reload()">
-          Try again
+          {{ t('common.tryAgain') }}
         </ui-button>
       </div>
     } @else {
@@ -56,23 +58,25 @@ const ISSUE_TAB_BASE =
         <dl class="flex flex-wrap items-baseline gap-x-8 gap-y-2">
           <div>
             <dt class="text-muted-foreground text-xs font-medium">
-              Source keys
+              {{ t('analysis.sourceKeys') }}
             </dt>
             <dd class="text-lg font-semibold">{{ sourceKeys() }}</dd>
           </div>
           <div>
-            <dt class="text-muted-foreground text-xs font-medium">Locales</dt>
+            <dt class="text-muted-foreground text-xs font-medium">
+              {{ t('common.locales') }}
+            </dt>
             <dd class="text-lg font-semibold">{{ locales().length }}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground text-xs font-medium">
-              Complete across all locales
+              {{ t('analysis.completeAll') }}
             </dt>
             <dd class="text-lg font-semibold">{{ completeKeys() }}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground text-xs font-medium">
-              Incomplete
+              {{ t('analysis.incomplete') }}
             </dt>
             <dd class="text-lg font-semibold">{{ incompleteKeys() }}</dd>
           </div>
@@ -80,12 +84,11 @@ const ISSUE_TAB_BASE =
 
         @if (sourceKeys() === 0) {
           <p class="text-muted-foreground text-sm">
-            No source catalog yet. Add translations in the Workspace tab to see
-            coverage here.
+            {{ t('analysis.noSource') }}
           </p>
         } @else {
           <div class="border-border overflow-hidden rounded-lg border">
-            <h3 class="sr-only">Translation health by locale</h3>
+            <h2 class="sr-only">{{ t('analysis.health') }}</h2>
             <ul>
               @for (locale of locales(); track locale.locale) {
                 <li>
@@ -103,9 +106,13 @@ const ISSUE_TAB_BASE =
                         {{ locale.locale }}
                       </span>
                       @if (locale.isSource) {
-                        <ui-badge variant="outline">Source</ui-badge>
+                        <ui-badge variant="outline">{{
+                          t('common.source')
+                        }}</ui-badge>
                       } @else if (!locale.catalogExists) {
-                        <ui-badge variant="secondary">Not created</ui-badge>
+                        <ui-badge variant="secondary">{{
+                          t('common.notCreated')
+                        }}</ui-badge>
                       }
                     </span>
 
@@ -117,7 +124,9 @@ const ISSUE_TAB_BASE =
                         aria-valuemin="0"
                         aria-valuemax="100"
                         [attr.aria-label]="
-                          localeName(locale.locale) + ' translation coverage'
+                          t('analysis.coverage', {
+                            locale: localeName(locale.locale),
+                          })
                         "
                       >
                         <span
@@ -144,16 +153,23 @@ const ISSUE_TAB_BASE =
                         {{ locale.totalSourceKeys }}
                       </span>
                       <span>
-                        <span class="sr-only">Missing: </span>
-                        {{ locale.isSource ? 0 : locale.missingKeys.length }}
-                        missing
+                        {{
+                          t('analysis.missingCount', {
+                            count: locale.isSource
+                              ? 0
+                              : locale.missingKeys.length,
+                          })
+                        }}
                       </span>
                       <span>
-                        <span class="sr-only">Extra: </span>
                         @if (locale.isSource) {
                           —
                         } @else {
-                          {{ locale.extraKeys.length }} extra
+                          {{
+                            t('analysis.extraCount', {
+                              count: locale.extraKeys.length,
+                            })
+                          }}
                         }
                       </span>
                     </span>
@@ -166,29 +182,33 @@ const ISSUE_TAB_BASE =
           <div class="border-border rounded-lg border p-5">
             @if (selected(); as selected) {
               <div class="flex flex-wrap items-baseline justify-between gap-3">
-                <h3 class="text-lg font-semibold">
+                <h2 class="text-lg font-semibold">
                   {{ localeName(selected.locale) }}
-                </h3>
+                </h2>
                 <span class="text-muted-foreground text-sm">
                   {{
                     coveragePercent(selected) === null
-                      ? 'No source keys yet'
-                      : coveragePercent(selected) + '% complete'
+                      ? t('analysis.noKeys')
+                      : t('analysis.percentComplete', {
+                          percent: coveragePercent(selected) + '',
+                        })
                   }}
                 </span>
               </div>
 
               @if (selected.isSource) {
                 <p class="text-muted-foreground mt-4 text-sm">
-                  {{ localeName(selected.locale) }} is the source locale — every
-                  key is defined here, so nothing is missing or extra relative
-                  to itself.
+                  {{
+                    t('analysis.isSource', {
+                      locale: localeName(selected.locale),
+                    })
+                  }}
                 </p>
               } @else {
                 <div
                   class="border-input mt-4 inline-flex items-center gap-1 rounded-lg border p-1"
                   role="group"
-                  aria-label="Issue type"
+                  [attr.aria-label]="t('analysis.issueType')"
                 >
                   <button
                     type="button"
@@ -196,7 +216,11 @@ const ISSUE_TAB_BASE =
                     (click)="selectIssueTab('missing')"
                     [class]="issueTabClass('missing')"
                   >
-                    Missing {{ selected.missingKeys.length }}
+                    {{
+                      t('analysis.missingTab', {
+                        count: selected.missingKeys.length,
+                      })
+                    }}
                   </button>
                   <button
                     type="button"
@@ -204,15 +228,22 @@ const ISSUE_TAB_BASE =
                     (click)="selectIssueTab('extra')"
                     [class]="issueTabClass('extra')"
                   >
-                    Extra {{ selected.extraKeys.length }}
+                    {{
+                      t('analysis.extraTab', {
+                        count: selected.extraKeys.length,
+                      })
+                    }}
                   </button>
                 </div>
 
                 @if (issueTab() === 'extra' && selected.extraKeys.length > 0) {
                   <p class="text-muted-foreground mt-3 text-xs">
-                    These keys exist in {{ localeName(selected.locale) }} but
-                    not in the source locale ({{ localeName(sourceLocale()) }}).
-                    They stay stored and can be edited in the
+                    {{
+                      t('analysis.extraHint', {
+                        locale: localeName(selected.locale),
+                        source: localeName(sourceLocale()),
+                      })
+                    }}
                     <a
                       [routerLink]="[
                         '/projects',
@@ -221,8 +252,8 @@ const ISSUE_TAB_BASE =
                         selected.locale,
                       ]"
                       class="underline underline-offset-4"
-                      >raw JSON catalog</a
-                    >.
+                      >{{ t('analysis.rawCatalog') }}</a
+                    >
                   </p>
                 }
 
@@ -231,8 +262,8 @@ const ISSUE_TAB_BASE =
                     <li class="text-muted-foreground py-6 text-sm">
                       {{
                         issueTab() === 'missing'
-                          ? 'No missing keys.'
-                          : 'No extra keys.'
+                          ? t('analysis.noMissing')
+                          : t('analysis.noExtra')
                       }}
                     </li>
                   } @else {
@@ -260,7 +291,7 @@ const ISSUE_TAB_BASE =
               }
             } @else {
               <p class="text-muted-foreground text-sm">
-                Select a locale to see its missing and extra keys.
+                {{ t('analysis.select') }}
               </p>
             }
           </div>
@@ -270,6 +301,8 @@ const ISSUE_TAB_BASE =
   `,
 })
 export class TranslationAnalysisPanel implements OnInit {
+  protected readonly t = injectT(i18n);
+
   readonly projectSlug = input.required<string>();
 
   /** Emits the missing key a human clicked, so the parent can switch to the Workspace and select it. */
@@ -373,7 +406,7 @@ export class TranslationAnalysisPanel implements OnInit {
         this.selectedLocale.set(null);
       }
     } catch {
-      this.loadError.set('Translation analysis could not be loaded.');
+      this.loadError.set(this.t('analysis.error'));
     } finally {
       this.loading.set(false);
     }

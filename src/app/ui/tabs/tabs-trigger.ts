@@ -1,7 +1,10 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  inject,
   input,
 } from '@angular/core';
 import {
@@ -34,4 +37,21 @@ export class UiTabsTrigger {
     transform: booleanAttribute,
   });
   protected readonly tabButtonState = injectTabButtonState();
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // On a narrow screen the list scrolls: the active tab must not start out of sight. Only the
+    // list moves; `scrollIntoView` would move the page too.
+    afterRenderEffect(() => {
+      if (!this.tabButtonState().active()) return;
+
+      const tab = this.element.nativeElement;
+      const list = tab.parentElement;
+      if (!list) return;
+
+      const offset =
+        tab.getBoundingClientRect().left - list.getBoundingClientRect().left;
+      list.scrollLeft += offset - (list.clientWidth - tab.offsetWidth) / 2;
+    });
+  }
 }

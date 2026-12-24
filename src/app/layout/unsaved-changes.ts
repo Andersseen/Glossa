@@ -7,12 +7,14 @@ import {
   type Signal,
 } from '@angular/core';
 import type { CanDeactivateFn } from '@angular/router';
+import { injectT } from '@etyma/angular';
 
-const DISCARD_QUESTION = 'You have unsaved changes. Leave without saving them?';
+import { i18n } from '../i18n/i18n';
 
 /** Knows whether any open form has unsaved work, and asks before it would be lost. */
 @Injectable({ providedIn: 'root' })
 export class UnsavedChanges {
+  private readonly t = injectT(i18n);
   private readonly forms = signal<readonly Signal<boolean>[]>([]);
   readonly any = computed(() => this.forms().some((dirty) => dirty()));
 
@@ -26,7 +28,7 @@ export class UnsavedChanges {
 
   /** `true` when there is nothing to lose or the user agrees to lose it. Browser only. */
   confirmDiscard(dirty: boolean = this.any()): boolean {
-    return !dirty || window.confirm(DISCARD_QUESTION);
+    return !dirty || window.confirm(this.t('unsaved.leave'));
   }
 
   /** Stops protecting the open forms, once the user has agreed to lose what they hold. */
