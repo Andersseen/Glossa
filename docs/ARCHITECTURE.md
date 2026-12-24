@@ -151,8 +151,8 @@ metadata that no longer resolves to anything.
 **Project deletion is a project-owned, ordered operation, not a transaction.** `deleteProject`
 revokes the project's tokens, deletes each catalog through the Forge collection API, re-checks
 that none remain, and only then deletes the project record — the record is never deleted while an
-owned catalog remains. Forge/D1 exposes no cross-row transaction here and none is faked: a
-failure part-way throws `ProjectDeleteIncompleteError` (`PROJECT_DELETE_INCOMPLETE`), the project
+owned catalog remains. The steps are
+not one transaction: a failure part-way throws `ProjectDeleteIncompleteError` (`PROJECT_DELETE_INCOMPLETE`), the project
 is kept, and catalogs/tokens already handled stay handled; deleting again finishes the job. The
 route is `DELETE /api/projects/:slug` (`admin` only). Public delivery has no server cache to purge: a copy of `/i18n/*`
 must be revalidated and re-checks the project on every request.
@@ -164,6 +164,22 @@ project record. With catalogs present, the new source locale must have one
 the read-only impact previews (`previewSourceLocaleChange`, built on `compareSourceKeySets` in
 `translation-tree.ts` → `flattenCatalogLeaves`, so it agrees with the Workspace and Analysis on
 what a key is; `getProjectDeletionImpact`, counts only, no token secrets).
+
+## Catalogs and keys
+
+- **Nested JSON catalogs are the only source of truth.** There is no table of keys. The workspace,
+  Analysis and MCP are views over the same catalogs, built by `src/server/domain/translation-tree.ts`.
+- **A key exists when it is stored, not when it has text.** An empty string counts as translated.
+- **A stored key that cannot be written as a dotted path** (a segment with a literal `.`, or an unsafe
+  one such as `__proto__`) is left out of the workspace and Analysis. It stays stored and editable in
+  the JSON editor.
+- **Every write goes through `CatalogService`**, which stores the catalog and its history entry
+  (`catalog_changes`) in one atomic batch: there is never a change without its record. An entry holds
+  only the changed texts and who changed them; see `catalog-history.service.ts`.
+- **An operation on several locales is one write per locale.** Every revision is checked before the
+  first write, and the result says what was saved in each locale.
+- **Slugs never change**: they are part of public URLs. Uniqueness is a database constraint, as is one
+  catalog per project, locale and namespace.
 
 Etyma is reserved for Glossa's own UI/runtime i18n. It should not become catalog-management domain logic, and Glossa-specific product behavior should not move into Etyma.
 

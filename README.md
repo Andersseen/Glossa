@@ -2,12 +2,12 @@
 
 Glossa is a translation control plane for humans, applications, and AI agents. Humans edit
 translations through a key-centric, multi-locale workspace — no JSON required; applications
-consume public, cacheable translation JSON through stable Cloudflare URLs; and agents interact
+consume public translation JSON, cacheable and always revalidated, through stable Cloudflare URLs; and agents interact
 through a project-scoped remote MCP server, authenticated with the same access token as the
 machine catalog API. All three read and write the same catalogs, so there is no publish or
 synchronization step between them.
 
-The project is in an early production-foundation stage. The current repository implements
+Glossa is in production and serves the texts of Volt UI, Volt UI Recipes and `my-blog`. It has
 authenticated project CRUD, project locale configuration, the human translation workspace
 (create/edit/rename/delete a key), raw JSON catalog editing as an advanced escape hatch,
 existing-catalog import for onboarding, editable project settings (including correcting the
@@ -15,7 +15,7 @@ source locale) and safe, admin-only project deletion, project-wide translation c
 analysis, ForgeCMS-backed persistence, a Cloudflare D1 production target, project access
 tokens, a machine catalog API with optimistic-concurrency writes, public runtime catalog
 delivery, and a remote MCP server. It does not yet implement AI translation, translation
-memory, review workflows, target-only orphan-key cleanup, catalog export, or a CLI.
+memory, review workflows, target-only orphan-key cleanup, or a CLI.
 
 ## Architecture
 
@@ -112,6 +112,8 @@ editors can restore; viewers can only read. Changes made before this feature exi
 Both come from `GET /api/projects/:slug/export` (`?locale=es` for one locale) and need any signed-in
 role.
 
+### Renaming and deleting a key
+
 The Translations tab also supports **create, edit, rename and delete** — the full lifecycle of
 a key — without ever opening JSON. **Rename key** and **Delete key** on the selected key act on
 the logical key across every configured locale in one operation, not one locale at a time:
@@ -195,7 +197,6 @@ project **and all of its catalogs**, revokes every access token bound to it, and
 delivery on the next request (`/i18n/*` copies must be revalidated, and nothing is cached on the server). Users, sign-in identities, sessions and every other project are untouched.
 Editors, viewers and machine tokens cannot delete a project.
 
-There is no cross-row transaction in Forge/D1, and Glossa does not pretend to have one.
 Deletion runs as separate steps in a fixed order — revoke tokens, delete each catalog, delete the
 project record — and **the project record is never deleted while an owned catalog remains**.
 If a step fails part-way the project is kept, the API answers `500 PROJECT_DELETE_INCOMPLETE`,
@@ -336,11 +337,8 @@ Preview locally with Wrangler:
 pnpm preview:cf
 ```
 
-`wrangler.jsonc` includes a placeholder D1 database ID. After creating the database, replace the placeholder with the real ID:
-
-```bash
-pnpm exec wrangler d1 create glossa
-```
+The `database_id` in `wrangler.jsonc` is the real production database. It is an identifier, not a
+secret. `pnpm preview:cf` uses a local copy and never touches it.
 
 Do not commit Cloudflare secrets. Use dashboard configuration or `.dev.vars` locally for secrets when the app actually needs them.
 
@@ -367,12 +365,11 @@ without D1 access, stops the deploy with nothing written and the current version
 without waiting on a push to `main`. Named `deploy:cf` rather than `deploy`: pnpm reserves
 the bare `deploy` command for workspace package deploys and would otherwise shadow it.
 
-One-time setup before the first deploy:
+One-time setup, only needed to deploy Glossa to another Cloudflare account:
 
 1. Create the D1 database and keep the binding name `DB`:
    `pnpm exec wrangler d1 create glossa`.
-2. **Replace the placeholder `database_id` in `wrangler.jsonc` with the real one.** It ships
-   as all zeros, which is not a real database.
+2. Put the `database_id` it prints in `wrangler.jsonc`, in place of the current one.
 3. Create the Pages project (named `glossa`, matching `wrangler.jsonc`) and bind `DB` to
    that D1 database in its settings.
 4. Set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub repository secrets,
@@ -403,8 +400,8 @@ never exposed to Angular, never logged), and `DEV_AUTH_REDIRECT_URI`.
 ```text
 src/app        Angular UI, layout, UI primitives, i18n catalog boundary
 src/server     API routes, Glossa domain/services, ForgeCMS integration
-docs           Architecture and roadmap notes
-e2e            Playwright smoke tests
+docs           Architecture, APIs, current state and roadmap
+e2e            Playwright tests (Chromium, Firefox, WebKit)
 ```
 
 ## Scripts
