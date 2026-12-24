@@ -38,7 +38,8 @@ Consumers in production: Volt UI and Volt UI Recipes read `/i18n/volt-ui` while 
   answer says which locales were saved if another writer still gets in between.
 - Deleting a project is a sequence of writes, not a transaction; running it again finishes it.
 - Error details that come from the server are in English in every interface language.
-- Unit and Playwright tests use ForgeCMS's in-memory adapter. A real local D1 is only used by
-  `pnpm preview:cf`, by hand. No test calls Cloudflare's deploy hooks.
+- Playwright runs against ForgeCMS's in-memory adapter. Delivery, simultaneous writes, history and
+  sign-in limits are also tested against the D1 engine Wrangler runs locally
+  (`src/server/testing/local-d1.ts`). No test calls Cloudflare's deploy hooks.
 - Keys a target locale has and the source does not are reported, never cleaned up; remove them in the
   JSON editor.
