@@ -49,6 +49,7 @@ test('a mistake is found in the history and restored without leaving the page', 
   await expect(changes.first()).toContainText('Hmoe');
   await expect(changes.first()).not.toContainText('nav.docs');
   await expect(changes.last()).toContainText('Catalog created');
+  await expect(changes.last().getByRole('button')).toHaveCount(0);
 
   await changes
     .first()

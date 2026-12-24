@@ -92,6 +92,17 @@ The per-locale **raw JSON editor** (`/projects/:slug/catalogs/:locale`) is still
 clearly marked as advanced — for bulk edits, cleanup, and anything the key-centric workspace
 deliberately does not cover.
 
+### History
+
+**Translations → History** lists every change to the project's catalogs, newest first: who made it (a
+person or an access token), when, and each text before and after. Every way of writing is covered,
+because they all go through one function: the editors, import, rename and delete, the machine API and
+MCP. Only the changed texts are stored, and the history is deleted with its project.
+
+**Restore previous texts** puts the texts of one change back as they were, whatever they say now, and
+leaves every other text alone. It is itself a recorded change, so it can be undone too. Admins and
+editors can restore; viewers can only read. Changes made before this feature existed are not listed.
+
 ### Exporting catalogs
 
 - **Overview → Export project** downloads `<project>.json`: the project settings and every catalog.

@@ -80,7 +80,8 @@ const VISIBLE_TEXTS = 5;
                   }}</time>
                 </p>
               </div>
-              @if (canWrite()) {
+              <!-- Before a creation there was nothing: undoing it would empty the catalog. -->
+              @if (canWrite() && entry.previousRevision) {
                 <ui-button
                   type="button"
                   variant="outline"
@@ -112,13 +113,16 @@ const VISIBLE_TEXTS = 5;
                       <dt class="text-muted-foreground text-xs">
                         {{ t('history.before') }}
                       </dt>
-                      <dd class="break-words whitespace-pre-wrap">
+                      <dd class="break-words">
                         @if (change.before === null) {
                           <em class="text-muted-foreground">{{
                             t('history.none')
                           }}</em>
                         } @else {
-                          {{ change.before }}
+                          <span
+                            class="whitespace-pre-wrap"
+                            [textContent]="change.before"
+                          ></span>
                         }
                       </dd>
                     </div>
@@ -126,13 +130,16 @@ const VISIBLE_TEXTS = 5;
                       <dt class="text-muted-foreground text-xs">
                         {{ t('history.after') }}
                       </dt>
-                      <dd class="break-words whitespace-pre-wrap">
+                      <dd class="break-words">
                         @if (change.after === null) {
                           <em class="text-muted-foreground">{{
                             t('history.notStored')
                           }}</em>
                         } @else {
-                          {{ change.after }}
+                          <span
+                            class="whitespace-pre-wrap"
+                            [textContent]="change.after"
+                          ></span>
                         }
                       </dd>
                     </div>
