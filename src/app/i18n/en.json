@@ -388,6 +388,27 @@
     "unsaved": ".input {$count :number}\n.match $count\none {{{$count} unsaved change}}\n* {{{$count} unsaved changes}}",
     "partlySaved": "Saved {$locales}. {$conflict}"
   },
+  "history": {
+    "title": "History",
+    "loading": "Loading history",
+    "error": "Could not load the history.",
+    "empty": "No changes recorded yet. The history starts with the next save.",
+    "byToken": "{$name} (access token)",
+    "unknownAuthor": "Unknown author",
+    "catalogCreated": "Catalog created",
+    "catalogDeleted": "Catalog deleted",
+    "before": "Before",
+    "after": "After",
+    "none": "Did not exist",
+    "more": ".input {$count :number}\n.match $count\none {{And {$count} more text}}\n* {{And {$count} more texts}}",
+    "restore": "Restore previous texts",
+    "restoring": "Restoring...",
+    "restored": "Previous texts restored in {$locale}.",
+    "unchanged": "Nothing to restore: {$locale} already has those texts.",
+    "restoreError": "Could not restore the previous texts.",
+    "loadMore": "Show older changes",
+    "notStored": "Deleted"
+  },
   "serverErrors": {
     "CATALOG_VALIDATION_FAILED": "The catalog content is not valid.",
     "CATALOG_NOT_FOUND": "Catalog not found",
@@ -411,6 +432,8 @@
     "TRANSLATION_KEY_EXISTS": "That key already exists. Choose another key.",
     "TRANSLATION_NOT_FOUND": "That key no longer exists.",
     "TRANSLATION_VALIDATION_FAILED": "The translation is not valid.",
-    "TRANSLATION_WRITE_NOT_ATTEMPTED": "Not saved: another locale in this change could not be saved."
+    "TRANSLATION_WRITE_NOT_ATTEMPTED": "Not saved: another locale in this change could not be saved.",
+    "CATALOG_CHANGE_NOT_FOUND": "That change is not in the history of this project.",
+    "CATALOG_RESTORE_BLOCKED": "A previous text cannot go back: its key now has keys inside it, or sits inside another text."
   }
 }

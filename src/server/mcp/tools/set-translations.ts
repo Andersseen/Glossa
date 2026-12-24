@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import { hasCommittedWrite } from '../../domain/deploy-hook';
+import { tokenAuthor } from '../../http/change-author';
 import type { ProjectMachineContext } from '../../http/machine-http';
 import { saveTranslationBatch } from '../../services/translation-batch.service';
 import { describeError, McpScopeError, toToolError } from '../errors';
@@ -57,6 +58,7 @@ export function registerSetTranslationsTool(
           machine.cms,
           machine.project,
           locales,
+          tokenAuthor(machine),
         );
         const saved = hasCommittedWrite(outcomes);
 

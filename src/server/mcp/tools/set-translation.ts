@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
+import { tokenAuthor } from '../../http/change-author';
 import type { ProjectMachineContext } from '../../http/machine-http';
 import type { CatalogContent } from '../../domain/catalog';
 import {
@@ -64,6 +65,7 @@ export function registerSetTranslationTool(
           locale,
           nextContent,
           { ifMatch: expectedRevision },
+          tokenAuthor(machine),
         );
         hooks.onProjectChanged();
 

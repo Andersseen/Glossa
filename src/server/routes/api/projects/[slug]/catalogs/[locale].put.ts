@@ -7,6 +7,7 @@ import {
   getProjectSlug,
   sendCatalogError,
 } from '../../../../../http/catalog-http';
+import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
 import { scheduleProjectDeployHook } from '../../../../../http/deploy-hook-http';
 
@@ -16,7 +17,7 @@ import { scheduleProjectDeployHook } from '../../../../../http/deploy-hook-http'
  */
 export default eventHandler(async (event) => {
   try {
-    await requireWriteUser(event);
+    const user = await requireWriteUser(event);
     const cms = await getRuntimeForEvent(event);
     const body = await readBody(event);
     const slug = getProjectSlug(event);
@@ -28,6 +29,7 @@ export default eventHandler(async (event) => {
       typeof body?.expectedRevision === 'string'
         ? { ifMatch: body.expectedRevision }
         : { ifNoneMatchAny: true },
+      personAuthor(user),
     );
 
     scheduleProjectDeployHook(event, cms, { slug });

@@ -1,6 +1,7 @@
 import { eventHandler, getHeader, readBody, setHeader } from 'h3';
 
 import { getCatalogLocale } from '../../../../../http/catalog-http';
+import { tokenAuthor } from '../../../../../http/change-author';
 import {
   parseEntityTag,
   requireCatalogWriteScope,
@@ -36,6 +37,7 @@ export default eventHandler(async (event) => {
       getCatalogLocale(event),
       body?.content,
       { ifMatch, ifNoneMatchAny },
+      tokenAuthor(context),
     );
 
     setHeader(event, 'ETag', `"${catalog.revision}"`);

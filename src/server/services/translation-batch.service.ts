@@ -1,3 +1,4 @@
+import type { ChangeAuthor } from '../domain/catalog-change';
 import type { GlossaCmsRuntime } from '../cms/runtime';
 import type { CatalogContent } from '../domain/catalog';
 import {
@@ -31,6 +32,7 @@ export async function saveTranslationBatch(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
   locales: Record<string, TranslationBatchLocale>,
+  author?: ChangeAuthor,
 ): Promise<TranslationBatchResult[]> {
   const project = await resolveProject(cms, projectRef);
   const { contents } = await loadCatalogs(cms, project);
@@ -48,6 +50,7 @@ export async function saveTranslationBatch(
         locale,
         applyValues(contents.get(locale) ?? {}, change.values),
         { ifMatch: change.expectedRevision },
+        author,
       );
 
       results.push({

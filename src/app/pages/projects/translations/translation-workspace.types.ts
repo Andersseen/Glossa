@@ -117,3 +117,20 @@ export type TranslationAnalysisResponse = {
   project: TranslationWorkspaceProject;
   analysis: TranslationAnalysis;
 };
+
+/** One entry of `/api/projects/:slug/history`. `null` texts did not exist on that side. */
+export type CatalogChange = {
+  id: string;
+  locale: string;
+  author: { type: 'person' | 'token'; name: string } | null;
+  changedAt: string;
+  previousRevision: string | null;
+  revision: string | null;
+  changes: { path: string[]; before: string | null; after: string | null }[];
+};
+
+export type CatalogHistoryResponse = {
+  entries: CatalogChange[];
+  page: number;
+  hasMore: boolean;
+};

@@ -25,6 +25,10 @@ export function getCatalogLocale(event: H3Event): string {
   return getPathSegmentAfter(event, 'catalogs', 'Catalog locale is required');
 }
 
+export function getHistoryChangeId(event: H3Event): string {
+  return getPathSegmentAfter(event, 'history', 'Change id is required');
+}
+
 export function sendCatalogError(
   event: H3Event,
   error: unknown,

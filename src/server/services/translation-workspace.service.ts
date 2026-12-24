@@ -1,3 +1,4 @@
+import type { ChangeAuthor } from '../domain/catalog-change';
 import type { GlossaCmsRuntime } from '../cms/runtime';
 import type { CatalogContent } from '../domain/catalog';
 import type { Project } from '../domain/project';
@@ -156,13 +157,14 @@ export async function updateTranslationKey(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
   input: TranslationUpdateInput,
+  author?: ChangeAuthor,
 ): Promise<TranslationWriteResponse> {
   const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
   const path = parseTranslationKeyPath(key);
   const changes = normalizeChanges(project, input.changes);
 
-  return applyTranslationChanges(cms, project, key, path, changes);
+  return applyTranslationChanges(cms, project, key, path, changes, author);
 }
 
 /**
@@ -174,6 +176,7 @@ export async function createTranslationKey(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
   input: TranslationCreateInput,
+  author?: ChangeAuthor,
 ): Promise<TranslationWriteResponse> {
   const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
@@ -218,7 +221,15 @@ export async function createTranslationKey(
     });
   }
 
-  return applyTranslationChanges(cms, project, key, path, changes, loaded);
+  return applyTranslationChanges(
+    cms,
+    project,
+    key,
+    path,
+    changes,
+    author,
+    loaded,
+  );
 }
 
 export function isTranslationServiceError(
@@ -247,6 +258,7 @@ async function applyTranslationChanges(
   key: string,
   path: string[],
   changes: NormalizedChange[],
+  author: ChangeAuthor | undefined,
   preloaded?: LoadedCatalogs,
 ): Promise<TranslationWriteResponse> {
   const before = preloaded ?? (await loadCatalogs(cms, project));
@@ -256,7 +268,7 @@ async function applyTranslationChanges(
 
   const results = preflight.some((item) => !item.ok)
     ? notAttempted(preflight)
-    : await writeAll(cms, project, preflight);
+    : await writeAll(cms, project, preflight, author);
 
   const after = await loadCatalogs(cms, project);
   const entry =
@@ -326,6 +338,7 @@ async function writeAll(
   cms: GlossaCmsRuntime,
   project: Project,
   preflight: PreflightItem[],
+  author: ChangeAuthor | undefined,
 ): Promise<TranslationWriteResult[]> {
   const results: TranslationWriteResult[] = [];
 
@@ -341,6 +354,7 @@ async function writeAll(
         item.locale,
         item.content,
         item.precondition,
+        author,
       );
       results.push({
         locale: item.locale,
