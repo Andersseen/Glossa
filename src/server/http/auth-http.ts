@@ -23,6 +23,7 @@ import {
   getPasswordAuthAdapter,
   type GlossaCmsRuntime,
 } from '../cms/runtime';
+import { startSigninAttempt } from '../services/signin-limits.service';
 import { revokeSsoSessionByToken } from '../services/sso-session.service';
 import { getCloudflareEnv } from './env';
 
@@ -65,6 +66,14 @@ export async function requireUser(event: H3Event): Promise<AuthenticatedUser> {
   }
 
   return user;
+}
+
+/** Any signed-in person, for a change to their own account rather than to a project. */
+export async function requireSameOriginUser(
+  event: H3Event,
+): Promise<AuthenticatedUser> {
+  assertSameOriginMutation(event);
+  return requireUser(event);
 }
 
 export async function requireWriteUser(
@@ -123,6 +132,23 @@ export async function sendLogin(event: H3Event): Promise<void> {
     return;
   }
 
+  // Cloudflare sets this header itself; anywhere else only the account limit applies.
+  const attempt = await startSigninAttempt(runtime, {
+    email,
+    address: getHeader(event, 'cf-connecting-ip'),
+  });
+
+  if (!attempt.allowed) {
+    const refused = jsonError(
+      'TOO_MANY_ATTEMPTS',
+      'Too many wrong passwords. Wait before trying again, or sign in with DevAuth.',
+      429,
+    );
+    refused.headers.set('retry-after', String(attempt.retryAfterSeconds));
+    await sendForgeResponse(event, refused);
+    return;
+  }
+
   const result = await auth.login(email, password);
 
   if (!result.ok) {
@@ -132,6 +158,8 @@ export async function sendLogin(event: H3Event): Promise<void> {
     );
     return;
   }
+
+  await attempt.succeeded();
 
   const response = Response.json({ data: { user: result.user } });
   response.headers.append(

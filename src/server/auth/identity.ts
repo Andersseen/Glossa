@@ -8,10 +8,9 @@ export interface DevAuthUserinfo {
 }
 
 /**
- * Normalized external identity Glossa reasons about. `emailVerified` gates whether `email` may be
- * used for first-time account linking (spec: "verified/trusted provider email") — an unverified or
- * absent email can never link an account, so callers must check it rather than just truthiness of
- * `email`.
+ * Normalized external identity Glossa reasons about. `email` alone proves nothing: only with
+ * `emailVerified` may it hand over an existing admin or editor account. The whole rule lives in
+ * `resolveOrLinkUser`.
  */
 export interface ExternalIdentity {
   subject: string;

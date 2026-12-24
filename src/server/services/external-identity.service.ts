@@ -21,6 +21,13 @@ export interface GlossaUserRecord {
   role?: string;
 }
 
+/** An unverified provider email matches an account that can write, so it cannot be handed over. */
+export class UnverifiedEmailLinkError extends Error {
+  constructor() {
+    super('The provider has not verified the email of an existing account.');
+  }
+}
+
 /** Case/whitespace-insensitive, matching `UsersCollectionAuthAdapter`'s own email storage convention. */
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -155,14 +162,14 @@ async function provisionUserFromIdentity(
  * 1. `provider + subject` — the stable OIDC identity key. Once a mapping exists it is authoritative
  *    forever, so a later change to the provider's email never relinks or recreates a user.
  * 2. An exact email match against an existing Glossa user — adopts accounts that predate SSO
- *    (a bootstrapped admin, say) instead of duplicating them. Email is only ever a *hint* for this
- *    first link; the subject takes over immediately afterwards.
+ *    (a bootstrapped admin, say) instead of duplicating them. An `admin` or `editor` account is only
+ *    handed over when DevAuth verified that email; otherwise {@link UnverifiedEmailLinkError}, and
+ *    its owner signs in with the Glossa password and links from inside ({@link linkIdentityToUser}).
  * 3. Otherwise provision a new user (see {@link provisionUserFromIdentity}).
  *
- * Note there is deliberately no `email_verified` requirement: this DevAuth deployment has no
- * transactional email provider and runs with `requireEmailVerification: false`, so legitimate
- * password accounts there carry `email_verified: false`. Gating on it would reject the provider's own
- * valid identities while adding nothing — the allowlist, not the flag, is what constrains access.
+ * `email_verified` matters only in step 2. DevAuth has no transactional email and leaves password
+ * accounts unverified, so anyone on its allowlist can register there with someone else's address.
+ * That is harmless for a new or `viewer` account and would be a takeover for one that can write.
  */
 export async function resolveOrLinkUser(
   cms: GlossaCmsRuntime,
@@ -198,6 +205,10 @@ export async function resolveOrLinkUser(
   const matchedUser = await findGlossaUserByEmail(cms, identity.email);
 
   if (matchedUser) {
+    if (!identity.emailVerified && matchedUser.role !== 'viewer') {
+      throw new UnverifiedEmailLinkError();
+    }
+
     await linkNewIdentity(
       cms,
       provider,
@@ -209,4 +220,40 @@ export async function resolveOrLinkUser(
   }
 
   return provisionUserFromIdentity(cms, provider, identity, identity.email);
+}
+
+export async function isUserLinked(
+  cms: GlossaCmsRuntime,
+  provider: string,
+  userId: string,
+): Promise<boolean> {
+  const mapping = await cms.findOne({
+    collection: EXTERNAL_IDENTITIES_COLLECTION,
+    where: { provider, user: userId },
+  });
+
+  return mapping !== null;
+}
+
+/**
+ * Links an identity to the account its owner is already signed in to. Being signed in is the proof,
+ * so the provider's email is not looked at. `false` when the identity belongs to another account.
+ */
+export async function linkIdentityToUser(
+  cms: GlossaCmsRuntime,
+  provider: string,
+  identity: ExternalIdentity,
+  userId: string,
+): Promise<boolean> {
+  const mapping =
+    (await findIdentity(cms, provider, identity.subject)) ??
+    (await linkNewIdentity(
+      cms,
+      provider,
+      identity.subject,
+      userId,
+      identity.email,
+    ));
+
+  return mapping.user === userId;
 }

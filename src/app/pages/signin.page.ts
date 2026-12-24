@@ -22,6 +22,7 @@ const SSO_ERROR_MESSAGES = {
   invalid_state: 'signin.invalidState',
   expired_transaction: 'signin.expired',
   account_not_linked: 'signin.notLinked',
+  email_not_verified: 'signin.emailNotVerified',
   provider_unavailable: 'signin.unavailable',
 } as const;
 
@@ -74,7 +75,7 @@ function ssoErrorKey(code: string) {
           }}
         </ui-button>
 
-        <details class="grid gap-5">
+        <details class="grid gap-5" [open]="needsPassword">
           <summary
             class="text-muted-foreground focus-visible:ring-ring cursor-pointer text-sm font-medium select-none focus-visible:ring-2 focus-visible:outline-none"
           >
@@ -136,6 +137,9 @@ export default class SigninPage {
     ? ssoErrorKey(this.ssoError)
     : null;
 
+  /** The way in for this error is the password form, so it starts open. */
+  protected readonly needsPassword = this.ssoError === 'email_not_verified';
+
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly submitting = signal(false);
@@ -165,14 +169,23 @@ export default class SigninPage {
       await this.auth.signin(this.email().trim(), this.password());
       await this.router.navigateByUrl(this.safeRedirect());
     } catch (error) {
-      this.error.set(
-        error instanceof HttpErrorResponse && error.status === 401
-          ? this.t('signin.invalid')
-          : this.t('signin.failed'),
-      );
+      this.error.set(this.describe(error));
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private describe(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 401) {
+      return this.t('signin.invalid');
+    }
+
+    if (error instanceof HttpErrorResponse && error.status === 429) {
+      const seconds = Number(error.headers.get('retry-after')) || 60;
+      return this.t('signin.tooMany', { minutes: Math.ceil(seconds / 60) });
+    }
+
+    return this.t('signin.failed');
   }
 
   private safeRedirect(): string {

@@ -38,6 +38,11 @@ type Project = {
   locales: string[];
 };
 
+function devauthMessage(result: string | null) {
+  if (result === 'linked') return 'devauth.linked';
+  return result === 'in-use' ? 'devauth.inUse' : null;
+}
+
 @Component({
   selector: 'app-projects-index',
   imports: [
@@ -77,6 +82,15 @@ type Project = {
           role="status"
         >
           {{ t('projects.deleted', { name: deleted }) }}
+        </p>
+      }
+
+      @if (devauthResult) {
+        <p
+          class="border-border bg-muted mt-6 rounded-lg border px-4 py-3 text-sm"
+          role="status"
+        >
+          {{ t(devauthResult) }}
         </p>
       }
 
@@ -180,6 +194,10 @@ export default class ProjectsIndexPage {
   protected readonly deletedProject = signal(
     this.route.snapshot.queryParamMap.get('deleted') ?? '',
   );
+  /** Set by the DevAuth linking flow, which comes back here with `?devauth=…`. */
+  protected readonly devauthResult = devauthMessage(
+    this.route.snapshot.queryParamMap.get('devauth'),
+  );
   protected readonly newProjectClass = buttonVariants({ variant: 'solid' });
   protected readonly emptyActionClass = buttonVariants({ variant: 'outline' });
   protected readonly projects = signal<Project[]>([]);
@@ -195,9 +213,9 @@ export default class ProjectsIndexPage {
     // The confirmation is remembered in a signal; drop the query param so a refresh or a shared
     // link does not repeat a message about something that already happened.
     afterNextRender(() => {
-      if (this.deletedProject()) {
+      if (this.deletedProject() || this.devauthResult) {
         void this.router.navigate([], {
-          queryParams: { deleted: null },
+          queryParams: { deleted: null, devauth: null },
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });

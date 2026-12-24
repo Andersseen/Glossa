@@ -70,7 +70,16 @@
     "submitting": "Entrando...",
     "required": "Escribe el correo y la contraseña.",
     "invalid": "El correo o la contraseña no son correctos.",
-    "failed": "No se pudo iniciar sesión."
+    "failed": "No se pudo iniciar sesión.",
+    "emailNotVerified": "Una cuenta de administrador o editor ya usa este correo y DevAuth no lo ha verificado. Entra con tu contraseña de Glossa y después elige «Enlazar DevAuth».",
+    "tooMany": ".input {$minutes :number}\n.match $minutes\none {{Demasiadas contraseñas incorrectas. Espera {$minutes} minuto o continúa con DevAuth.}}\n* {{Demasiadas contraseñas incorrectas. Espera {$minutes} minutos o continúa con DevAuth.}}"
+  },
+  "devauth": {
+    "link": "Enlazar DevAuth",
+    "linking": "Redirigiendo…",
+    "linked": "DevAuth está enlazado. Desde ahora puedes entrar con él.",
+    "inUse": "Esa identidad de DevAuth ya pertenece a otra cuenta de Glossa.",
+    "error": "No se pudo empezar a enlazar DevAuth. Vuelve a intentarlo en un momento."
   },
   "notFound": {
     "title": "Página no encontrada",

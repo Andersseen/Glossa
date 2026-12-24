@@ -293,7 +293,9 @@ The bootstrap route is unusable without `BOOTSTRAP_ADMIN_KEY` and returns a conf
 
 The first person to sign in through DevAuth becomes Glossa's `admin`; anyone after that is
 provisioned as a `viewer` for an admin to promote. If a Glossa user already exists with the
-same email (a bootstrapped admin, say), that account is adopted instead of duplicated. From
+same email (a bootstrapped admin, say), that account is adopted instead of duplicated. When it is
+an `admin` or `editor` and DevAuth has not verified the email, sign in with the Glossa password
+instead and choose **Link DevAuth** in the navigation; after that DevAuth works directly. From
 the first sign-in onwards the identity is keyed on the provider's stable subject, so a later
 change to the email at DevAuth never moves the link.
 

@@ -1,12 +1,14 @@
 import { buildSessionCookie } from '@forge-cms/auth';
 import { getQuery, toWebRequest, type H3Event } from 'h3';
 
-import { normalizeIdentity } from '../auth/identity';
+import { normalizeIdentity, type ExternalIdentity } from '../auth/identity';
+import type { GlossaCmsRuntime } from '../cms/runtime';
 import {
   buildTransactionClearCookie,
   buildTransactionCookie,
   isSafeReturnTo,
   readTransactionCookie,
+  type OAuthTransaction,
 } from '../auth/oauth-transaction-cookie';
 import {
   buildAuthorizationUrl,
@@ -20,9 +22,19 @@ import {
   generateNonce,
   generateState,
 } from '../auth/pkce';
-import { resolveOrLinkUser } from '../services/external-identity.service';
+import {
+  isUserLinked,
+  linkIdentityToUser,
+  resolveOrLinkUser,
+  UnverifiedEmailLinkError,
+} from '../services/external-identity.service';
 import { createSsoSession } from '../services/sso-session.service';
-import { getAuthRuntimeForEvent, isSecureCookie } from './auth-http';
+import {
+  getAuthRuntimeForEvent,
+  isSecureCookie,
+  requireSameOriginUser,
+  requireUser,
+} from './auth-http';
 import { getCloudflareEnv } from './env';
 
 const DEV_AUTH_PROVIDER = 'dev-auth';
@@ -34,6 +46,7 @@ export type SsoErrorCode =
   | 'token_exchange_failed'
   | 'userinfo_failed'
   | 'account_not_linked'
+  | 'email_not_verified'
   | 'provider_unavailable'
   | 'sso_failed';
 
@@ -58,52 +71,106 @@ function readStringQueryParam(event: H3Event, key: string): string | undefined {
 
 /** `GET /api/auth/sso/login` — starts the OIDC Authorization Code + PKCE flow against DevAuth. */
 export async function sendSsoLogin(event: H3Event): Promise<Response> {
-  const env = getCloudflareEnv(event);
+  const requestedReturnTo = readStringQueryParam(event, 'returnTo');
+  const started = await startAuthorization(event, {
+    returnTo: isSafeReturnTo(requestedReturnTo)
+      ? requestedReturnTo
+      : '/projects',
+  });
 
-  if (
-    !env.DEV_AUTH_ISSUER ||
-    !env.DEV_AUTH_CLIENT_ID ||
-    !env.DEV_AUTH_REDIRECT_URI
-  ) {
+  if (!started) {
     return redirectToSignin('provider_unavailable');
   }
 
-  const requestedReturnTo = readStringQueryParam(event, 'returnTo');
-  const returnTo = isSafeReturnTo(requestedReturnTo)
-    ? requestedReturnTo
-    : '/projects';
+  return new Response(null, {
+    status: 302,
+    headers: { location: started.url, 'set-cookie': started.cookie },
+  });
+}
+
+/** `GET /api/auth/sso/link` — whether the signed-in user can link DevAuth, or already did. */
+export async function readSsoLink(
+  event: H3Event,
+): Promise<{ available: boolean; linked: boolean }> {
+  const user = await requireUser(event);
+  const cms = await getAuthRuntimeForEvent(event);
+
+  return {
+    available: getSsoClient(event) !== null,
+    linked: await isUserLinked(cms, DEV_AUTH_PROVIDER, user.id),
+  };
+}
+
+/**
+ * `POST /api/auth/sso/link` — starts the same flow for a user who is already signed in, to link the
+ * identity that comes back to that account. A same-origin `POST`, unlike the sign-in, because it
+ * changes an account: another site must not be able to start it. Returns the address to go to.
+ */
+export async function startSsoLink(event: H3Event): Promise<Response> {
+  const user = await requireSameOriginUser(event);
+  const started = await startAuthorization(event, {
+    returnTo: '/projects',
+    linkUserId: user.id,
+  });
+
+  if (!started) {
+    return Response.json(
+      {
+        error: {
+          code: 'PROVIDER_UNAVAILABLE',
+          message: 'DevAuth is unavailable right now.',
+        },
+      },
+      { status: 503 },
+    );
+  }
+
+  return Response.json(
+    { url: started.url },
+    { headers: { 'set-cookie': started.cookie } },
+  );
+}
+
+function getSsoClient(event: H3Event) {
+  const env = getCloudflareEnv(event);
+  const issuer = env.DEV_AUTH_ISSUER;
+  const clientId = env.DEV_AUTH_CLIENT_ID;
+  const redirectUri = env.DEV_AUTH_REDIRECT_URI;
+
+  return issuer && clientId && redirectUri
+    ? { issuer, clientId, redirectUri }
+    : null;
+}
+
+/** The provider address to visit and the cookie that must go with it; `null` without a provider. */
+async function startAuthorization(
+  event: H3Event,
+  purpose: Pick<OAuthTransaction, 'returnTo' | 'linkUserId'>,
+): Promise<{ url: string; cookie: string } | null> {
+  const client = getSsoClient(event);
+  const discovery =
+    client && (await discoverIssuer(client.issuer).catch(() => null));
+
+  if (!discovery) return null;
 
   const state = generateState();
   const nonce = generateNonce();
   const codeVerifier = generateCodeVerifier();
-  const codeChallenge = await deriveCodeChallengeS256(codeVerifier);
 
-  const discovery = await discoverIssuer(env.DEV_AUTH_ISSUER).catch(() => null);
-  if (!discovery) {
-    return redirectToSignin('provider_unavailable');
-  }
-
-  const authorizationUrl = buildAuthorizationUrl({
-    authorizationEndpoint: discovery.authorizationEndpoint,
-    clientId: env.DEV_AUTH_CLIENT_ID,
-    redirectUri: env.DEV_AUTH_REDIRECT_URI,
-    state,
-    nonce,
-    codeChallenge,
-  });
-
-  const response = new Response(null, {
-    status: 302,
-    headers: { location: authorizationUrl },
-  });
-  response.headers.append(
-    'set-cookie',
-    buildTransactionCookie(
-      { state, nonce, codeVerifier, returnTo },
+  return {
+    url: buildAuthorizationUrl({
+      authorizationEndpoint: discovery.authorizationEndpoint,
+      clientId: client.clientId,
+      redirectUri: client.redirectUri,
+      state,
+      nonce,
+      codeChallenge: await deriveCodeChallengeS256(codeVerifier),
+    }),
+    cookie: buildTransactionCookie(
+      { state, nonce, codeVerifier, ...purpose },
       { secure: isSecureCookie(event) },
     ),
-  );
-  return response;
+  };
 }
 
 /** `GET /api/auth/sso/callback` — validates the transaction, exchanges the code, links, and signs in. */
@@ -171,6 +238,17 @@ export async function sendSsoCallback(event: H3Event): Promise<Response> {
 
   try {
     const cms = await getAuthRuntimeForEvent(event);
+
+    if (transaction.linkUserId) {
+      return await finishSsoLink(
+        event,
+        cms,
+        identity,
+        transaction.linkUserId,
+        clearTxCookie,
+      );
+    }
+
     const user = await resolveOrLinkUser(cms, DEV_AUTH_PROVIDER, identity);
 
     if (!user) {
@@ -189,7 +267,34 @@ export async function sendSsoCallback(event: H3Event): Promise<Response> {
       buildSessionCookie(token, { secure }),
     );
     return response;
-  } catch {
-    return redirectToSignin('sso_failed', clearTxCookie);
+  } catch (error) {
+    return redirectToSignin(
+      error instanceof UnverifiedEmailLinkError
+        ? 'email_not_verified'
+        : 'sso_failed',
+      clearTxCookie,
+    );
   }
+}
+
+/** The browser must still be signed in to the account that asked for the link. */
+async function finishSsoLink(
+  event: H3Event,
+  cms: GlossaCmsRuntime,
+  identity: ExternalIdentity,
+  linkUserId: string,
+  clearTxCookie: string,
+): Promise<Response> {
+  const user = await requireUser(event);
+  const linked =
+    user.id === linkUserId &&
+    (await linkIdentityToUser(cms, DEV_AUTH_PROVIDER, identity, user.id));
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: `/projects?devauth=${linked ? 'linked' : 'in-use'}`,
+      'set-cookie': clearTxCookie,
+    },
+  });
 }
