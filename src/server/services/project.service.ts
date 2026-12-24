@@ -110,6 +110,17 @@ export async function getProjectBySlug(
   return project;
 }
 
+/** A project already loaded, or the slug to load it by. */
+export type ProjectRef = Project | string;
+
+/** Lets a caller that already holds the project skip reading it again. */
+export async function resolveProject(
+  cms: GlossaCmsRuntime,
+  ref: ProjectRef,
+): Promise<Project> {
+  return typeof ref === 'string' ? getProjectBySlug(cms, ref) : ref;
+}
+
 /**
  * Resolves a project by its immutable id rather than slug — used by the machine API, which
  * derives project identity from trusted API-key metadata (`metadata.projectId`), never from a
@@ -119,13 +130,10 @@ export async function getProjectById(
   cms: GlossaCmsRuntime,
   id: string,
 ): Promise<Project> {
-  const page = await cms.find({
+  const record = await cms.findOne({
     collection: PROJECTS_COLLECTION,
     where: { id },
-    limit: 1,
   });
-
-  const [record] = page.docs;
 
   if (!record) {
     throw new ProjectNotFoundError();
@@ -278,15 +286,11 @@ async function findProjectBySlug(
   cms: GlossaCmsRuntime,
   slug: string,
 ): Promise<Project | null> {
-  const page = await cms.find({
+  const record = await cms.findOne({
     collection: PROJECTS_COLLECTION,
-    where: {
-      slug,
-    },
-    limit: 1,
+    where: { slug },
   });
 
-  const [record] = page.docs;
   return record ? toProject(record) : null;
 }
 

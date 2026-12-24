@@ -12,7 +12,7 @@ export default eventHandler(async (event) => {
     const context = await requireProjectMachineContext(event);
     requireCatalogReadScope(context);
 
-    const catalogs = await listCatalogs(context.cms, context.project.slug);
+    const catalogs = await listCatalogs(context.cms, context.project);
 
     return {
       data: catalogs.map((catalog) => ({

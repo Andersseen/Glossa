@@ -21,7 +21,7 @@ export function registerListCatalogsTool(
           throw new McpScopeError('Token lacks the catalog:read scope.');
         }
 
-        const existing = await listCatalogs(machine.cms, machine.project.slug);
+        const existing = await listCatalogs(machine.cms, machine.project);
         const byLocale = new Map(
           existing.map((catalog) => [catalog.locale, catalog]),
         );

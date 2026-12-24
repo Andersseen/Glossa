@@ -156,7 +156,13 @@ Etyma is reserved for Glossa's own UI/runtime i18n. It should not become catalog
 - `src/app/i18n` contains the Glossa UI i18n: `en/es/uk.json` catalogs defined with `@etyma/core` (`i18n.ts`) and provided through `@etyma/angular`.
 - `src/server/routes` contains Analog API route handlers.
 - `src/server/domain` and `src/server/services` contain behavior that routes delegate to.
-- `src/server/cms` centralizes ForgeCMS 0.4/D1 integration and schema-facing definitions.
+- `src/server/cms` centralizes ForgeCMS/D1 integration and schema-facing definitions.
+- Tables are created by a deploy step (`pnpm schema:sync`, `src/server/cms/schema.ts`), never while
+  serving a request. Forge's D1 adapter only learns its collections inside `syncSchema()`, so
+  `registerCollectionsOffline` runs that call against an empty stand-in database, once per Worker
+  instance and with no network. Remove it when Forge can register collections on its own.
+- A Worker instance keeps one ready runtime per D1 binding (`getCmsRuntime`). It stores the finished
+  value, never a pending promise, and never a failure.
 - `users`, `projects`, and `catalogs` are registered with the ForgeCMS typed Local API.
 - Human authentication uses Forge HttpOnly session cookies. Browser code never stores session tokens in localStorage or sessionStorage.
 - `admin` and `editor` may mutate projects/catalogs. `viewer` is read-only.

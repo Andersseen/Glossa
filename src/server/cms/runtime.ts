@@ -3,19 +3,16 @@ import {
   CompositeAuthAdapter,
   UsersCollectionAuthAdapter,
 } from '@forge-cms/auth';
-import type { CollectionDefinition } from '@forge-cms/core';
 import { D1DatabaseAdapter, type D1Database } from '@forge-cms/cloudflare';
 import { InMemoryDatabaseAdapter } from '@forge-cms/db';
 import { ForgeCmsRuntime } from '@forge-cms/runtime';
 import { InMemoryStorageAdapter } from '@forge-cms/storage';
 
 import { GlossaSsoAuthAdapter } from '../auth/glossa-sso-auth-adapter';
-import { catalogsCollection } from './collections/catalogs';
-import { deployHooksCollection } from './collections/deploy-hooks';
-import { externalIdentitiesCollection } from './collections/external-identities';
-import { projectsCollection } from './collections/projects';
-import { ssoSessionsCollection } from './collections/sso-sessions';
-import { usersCollection } from './collections/users';
+import { collections } from './collections';
+import { registerCollectionsOffline } from './schema';
+
+export { collections };
 
 export type GlossaCmsEnv = {
   AUTH_SECRET?: string;
@@ -43,31 +40,21 @@ type AuthEnv = GlossaCmsEnv & {
  */
 export const PROJECT_TOKEN_PREFIX = 'glossa';
 
-const typedUsersCollection = usersCollection as CollectionDefinition<
-  'users',
-  typeof usersCollection.fields
->;
-
-export const collections = [
-  typedUsersCollection,
-  projectsCollection,
-  catalogsCollection,
-  externalIdentitiesCollection,
-  ssoSessionsCollection,
-  deployHooksCollection,
-] satisfies [
-  typeof typedUsersCollection,
-  typeof projectsCollection,
-  typeof catalogsCollection,
-  typeof externalIdentitiesCollection,
-  typeof ssoSessionsCollection,
-  typeof deployHooksCollection,
-];
-
 export type GlossaCmsRuntime = ForgeCmsRuntime<AuthEnv, typeof collections>;
 
-let memoryRuntime: GlossaCmsRuntime | undefined;
 let memoryRuntimeReady: Promise<GlossaCmsRuntime> | undefined;
+
+/**
+ * Ready runtimes by D1 binding, so a Worker instance builds one and reuses it. Holds the finished
+ * runtime, never a pending promise: a Worker request cannot wait on work another request started.
+ * Two cold requests may both build one (no network involved); a failed build is never stored.
+ */
+const d1Runtimes = new WeakMap<D1Database, GlossaCmsRuntime>();
+
+const passwordAuthAdapters = new WeakMap<
+  GlossaCmsRuntime,
+  UsersCollectionAuthAdapter
+>();
 
 /**
  * DevAuth SSO is the primary login path; Forge local password auth remains a break-glass
@@ -78,57 +65,54 @@ let memoryRuntimeReady: Promise<GlossaCmsRuntime> | undefined;
  * token formats, so `CompositeAuthAdapter` never needs route-level branching. Order matters only
  * for the SSO-prefix edge case documented at `PROJECT_TOKEN_PREFIX` — SSO is tried first.
  */
-export function createCmsRuntime(env: GlossaCmsEnv = {}): GlossaCmsRuntime {
-  if (env?.DB) {
-    const database = new D1DatabaseAdapter({ binding: 'DB' });
-    const auth = new CompositeAuthAdapter([
-      new GlossaSsoAuthAdapter(),
-      new UsersCollectionAuthAdapter(),
-      new ApiKeyAuthAdapter({ prefix: PROJECT_TOKEN_PREFIX }),
-    ]);
+async function createCmsRuntime(env: GlossaCmsEnv): Promise<GlossaCmsRuntime> {
+  const passwordAuth = new UsersCollectionAuthAdapter(
+    env.DB ? {} : { devMode: true },
+  );
+  const auth = new CompositeAuthAdapter([
+    new GlossaSsoAuthAdapter(),
+    passwordAuth,
+    new ApiKeyAuthAdapter({ prefix: PROJECT_TOKEN_PREFIX }),
+  ]);
+  const database = env.DB
+    ? new D1DatabaseAdapter()
+    : new InMemoryDatabaseAdapter();
 
-    return new ForgeCmsRuntime<AuthEnv, typeof collections>({
-      collections,
-      adapters: {
-        database,
-        auth,
-        storage: new InMemoryStorageAdapter(),
-      },
-      env: { ...env, userDatabase: database, apiKeyDatabase: database },
-    }).init();
+  if (database instanceof D1DatabaseAdapter) {
+    await registerCollectionsOffline(database, auth, env);
   }
 
-  const database = new InMemoryDatabaseAdapter();
-
-  memoryRuntime ??= new ForgeCmsRuntime<AuthEnv, typeof collections>({
+  const runtime = new ForgeCmsRuntime<AuthEnv, typeof collections>({
     collections,
-    adapters: {
-      database,
-      auth: new CompositeAuthAdapter([
-        new GlossaSsoAuthAdapter(),
-        new UsersCollectionAuthAdapter({ devMode: true }),
-        new ApiKeyAuthAdapter({ prefix: PROJECT_TOKEN_PREFIX }),
-      ]),
-      storage: new InMemoryStorageAdapter(),
-    },
+    adapters: { database, auth, storage: new InMemoryStorageAdapter() },
     env: { ...env, userDatabase: database, apiKeyDatabase: database },
   }).init();
 
-  return memoryRuntime;
+  if (!env.DB) {
+    await runtime.syncSchema();
+  }
+
+  passwordAuthAdapters.set(runtime, passwordAuth);
+  return runtime;
 }
 
 /**
  * The password-auth adapter for direct use (login, bootstrap's `createUser`/`listUsers`) —
  * `runtime.adapters.auth` is a `CompositeAuthAdapter` once DevAuth SSO is wired in, and
  * `CompositeAuthAdapter` deliberately exposes only the common `AuthAdapter` surface, not each child
- * adapter's own extra methods. This builds a fresh `UsersCollectionAuthAdapter` bound to the exact
- * same `userDatabase`/`AUTH_SECRET` the runtime already uses (via `runtime.config.env`), which is
- * functionally identical to reaching into the composite — `UsersCollectionAuthAdapter` carries no
- * state beyond that database/secret binding.
+ * adapter's own extra methods. Returns the very instance inside the composite: it already knows its
+ * internal bootstrap table, whereas a fresh one would inspect the schema on its first `createUser`.
+ * A runtime assembled elsewhere (tests) gets a new adapter bound to the same database and secret.
  */
 export function getPasswordAuthAdapter(
   runtime: GlossaCmsRuntime,
 ): UsersCollectionAuthAdapter {
+  const existing = passwordAuthAdapters.get(runtime);
+
+  if (existing) {
+    return existing;
+  }
+
   const env = runtime.config.env;
 
   if (!env) {
@@ -160,20 +144,25 @@ export function getProjectApiKeyAdapter(
   return new ApiKeyAuthAdapter({ prefix: PROJECT_TOKEN_PREFIX }).init(env);
 }
 
+/**
+ * The runtime for this environment. With D1 it never reads or changes the schema: tables are created
+ * by the deploy step (`pnpm schema:sync`). Without D1 (`pnpm dev`, tests) it is an in-memory store.
+ */
 export async function getCmsRuntime(
   env: GlossaCmsEnv = {},
 ): Promise<GlossaCmsRuntime> {
-  if (env.DB) {
-    const runtime = createCmsRuntime(env);
-    await runtime.syncSchema();
-    return runtime;
+  if (!env.DB) {
+    memoryRuntimeReady ??= createCmsRuntime(env);
+    return memoryRuntimeReady;
   }
 
-  memoryRuntimeReady ??= (async () => {
-    const runtime = createCmsRuntime(env);
-    await runtime.syncSchema();
-    return runtime;
-  })();
+  const existing = d1Runtimes.get(env.DB);
 
-  return memoryRuntimeReady;
+  if (existing) {
+    return existing;
+  }
+
+  const runtime = await createCmsRuntime(env);
+  d1Runtimes.set(env.DB, runtime);
+  return runtime;
 }

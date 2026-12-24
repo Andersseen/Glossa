@@ -4,7 +4,7 @@ import {
   type TranslationAnalysis,
 } from '../domain/translation-tree';
 import { loadCatalogs } from './translation-workspace.service';
-import { getProjectBySlug } from './project.service';
+import { resolveProject, type ProjectRef } from './project.service';
 
 export type ProjectTranslationAnalysis = {
   project: {
@@ -23,9 +23,9 @@ export type ProjectTranslationAnalysis = {
  */
 export async function getTranslationAnalysis(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
 ): Promise<ProjectTranslationAnalysis> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   const loaded = await loadCatalogs(cms, project);
 
   return {

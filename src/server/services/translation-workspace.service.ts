@@ -21,7 +21,7 @@ import {
   saveCatalogWithPrecondition,
   type CatalogWritePrecondition,
 } from './catalog.service';
-import { getProjectBySlug } from './project.service';
+import { resolveProject, type ProjectRef } from './project.service';
 
 export class TranslationValidationError extends Error {
   readonly code = 'TRANSLATION_VALIDATION_FAILED';
@@ -117,9 +117,9 @@ export type LoadedCatalogs = {
  */
 export async function getTranslationWorkspace(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
 ): Promise<TranslationWorkspace> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   const loaded = await loadCatalogs(cms, project);
   const entries = buildTranslationEntries(
     project.sourceLocale,
@@ -154,10 +154,10 @@ export async function getTranslationWorkspace(
  */
 export async function updateTranslationKey(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   input: TranslationUpdateInput,
 ): Promise<TranslationWriteResponse> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
   const path = parseTranslationKeyPath(key);
   const changes = normalizeChanges(project, input.changes);
@@ -172,10 +172,10 @@ export async function updateTranslationKey(
  */
 export async function createTranslationKey(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   input: TranslationCreateInput,
 ): Promise<TranslationWriteResponse> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
   const path = parseTranslationKeyPath(key);
   const values = requireRecord(
@@ -337,7 +337,7 @@ async function writeAll(
     try {
       const catalog = await saveCatalogWithPrecondition(
         cms,
-        project.slug,
+        project,
         item.locale,
         item.content,
         item.precondition,
@@ -428,7 +428,7 @@ export async function loadCatalogs(
   cms: GlossaCmsRuntime,
   project: Project,
 ): Promise<LoadedCatalogs> {
-  const records = await listCatalogs(cms, project.slug);
+  const records = await listCatalogs(cms, project);
   const contents = new Map<string, CatalogContent>();
   const states: Record<string, TranslationCatalogState> = {};
 

@@ -32,7 +32,7 @@ export default eventHandler(async (event) => {
 
     const catalog = await saveCatalogWithPrecondition(
       context.cms,
-      context.project.slug,
+      context.project,
       getCatalogLocale(event),
       body?.content,
       { ifMatch, ifNoneMatchAny },

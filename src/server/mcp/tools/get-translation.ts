@@ -37,11 +37,7 @@ export function registerGetTranslationTool(
         }
 
         const path = parseTranslationKeyPath(key);
-        const catalog = await getCatalog(
-          machine.cms,
-          machine.project.slug,
-          locale,
-        );
+        const catalog = await getCatalog(machine.cms, machine.project, locale);
         const value = getTranslationValue(catalog.content, path);
 
         return {

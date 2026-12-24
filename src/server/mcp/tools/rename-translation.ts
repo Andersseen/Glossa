@@ -46,7 +46,7 @@ export function registerRenameTranslationTool(
 
         const result = await renameProjectTranslationKey(
           machine.cms,
-          machine.project.slug,
+          machine.project,
           { key, newKey, expectedRevisions },
         );
 

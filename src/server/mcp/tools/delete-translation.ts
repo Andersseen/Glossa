@@ -41,7 +41,7 @@ export function registerDeleteTranslationTool(
 
         const result = await deleteProjectTranslationKey(
           machine.cms,
-          machine.project.slug,
+          machine.project,
           { key, expectedRevisions },
         );
 

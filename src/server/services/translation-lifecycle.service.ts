@@ -14,7 +14,7 @@ import {
   isCatalogServiceError,
   saveCatalogWithPrecondition,
 } from './catalog.service';
-import { getProjectBySlug } from './project.service';
+import { resolveProject, type ProjectRef } from './project.service';
 import {
   loadCatalogs,
   readExpectedRevisions,
@@ -106,10 +106,10 @@ export function isTranslationLifecycleServiceError(
  */
 export async function renameProjectTranslationKey(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   input: RenameTranslationKeyInput,
 ): Promise<TranslationLifecycleResponse> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
   const newKey = requireKey(input.newKey, 'New translation key');
 
@@ -149,10 +149,10 @@ export async function renameProjectTranslationKey(
  */
 export async function deleteProjectTranslationKey(
   cms: GlossaCmsRuntime,
-  projectSlug: string,
+  projectRef: ProjectRef,
   input: DeleteTranslationKeyInput,
 ): Promise<TranslationLifecycleResponse> {
-  const project = await getProjectBySlug(cms, projectSlug);
+  const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
   const path = parseTranslationKeyPath(key);
   const expectedRevisions = readExpectedRevisions(input.expectedRevisions);
@@ -265,7 +265,7 @@ async function writeAcrossCatalogs(
 
       const catalog = await saveCatalogWithPrecondition(
         cms,
-        project.slug,
+        project,
         locale,
         next,
         { ifMatch: revision },

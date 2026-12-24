@@ -73,6 +73,13 @@ jobs:
 
       - run: pnpm build:cf
 
+      # Before publishing, never after: requests no longer touch the schema, so the code must find
+      # its tables ready. Applies additive changes only. If it fails (a change that needs a
+      # migration, or a token without "D1 Edit"), the deploy stops here and the current version
+      # stays online.
+      - name: Sync the D1 schema
+        run: pnpm schema:sync --remote
+
       # `dist/analog/public` is the directory holding `_worker.js` and the static
       # assets, and is what `pages_build_output_dir` in wrangler.jsonc names.
       #
@@ -82,9 +89,6 @@ jobs:
       # it would exclude nothing while looking like it does. Without it Pages sends
       # every request through the worker, which serves assets through its own
       # ASSETS binding — correct, just not short-circuited at the edge.
-      #
-      # There are no D1 migrations to apply: ForgeCMS syncs the schema itself
-      # through `runtime.syncSchema()` (see src/server/cms/runtime.ts).
       - name: Deploy to Cloudflare Pages
         run: >
           npx wrangler pages deploy dist/analog/public

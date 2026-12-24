@@ -92,7 +92,7 @@ export async function getProjectDeletionImpact(
   projectSlug: string,
 ): Promise<ProjectDeletionImpact> {
   const project = await getProjectBySlug(cms, projectSlug);
-  const catalogs = await listCatalogs(cms, projectSlug);
+  const catalogs = await listCatalogs(cms, project);
   const tokens = await listProjectTokens(cms, project);
 
   return {
