@@ -12,6 +12,8 @@ export interface OAuthTransaction {
   nonce: string;
   codeVerifier: string;
   returnTo: string;
+  /** Set when a signed-in user is linking DevAuth to their account instead of signing in. */
+  linkUserId?: string;
 }
 
 export interface TransactionCookieOptions {
@@ -84,6 +86,9 @@ export function readTransactionCookie(
       nonce: parsed.nonce,
       codeVerifier: parsed.codeVerifier,
       returnTo: parsed.returnTo,
+      ...(typeof parsed.linkUserId === 'string'
+        ? { linkUserId: parsed.linkUserId }
+        : {}),
     };
   } catch {
     return null;

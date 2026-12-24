@@ -11,8 +11,11 @@ import {
 } from '../cms/runtime';
 import {
   findIdentity,
+  isUserLinked,
+  linkIdentityToUser,
   linkNewIdentity,
   resolveOrLinkUser,
+  UnverifiedEmailLinkError,
 } from './external-identity.service';
 
 const PROVIDER = 'dev-auth';
@@ -71,9 +74,22 @@ describe('resolveOrLinkUser', () => {
     });
   });
 
-  it('links an unverified provider email, since this provider cannot verify emails at all', async () => {
+  it.each(['admin', 'editor'] as const)(
+    'refuses to hand an existing %s account to an unverified email',
+    async (role) => {
+      const cms = await createTestRuntime();
+      await createGlossaUser(cms, 'admin@example.com', role);
+
+      await expect(
+        resolveOrLinkUser(cms, PROVIDER, identity({ emailVerified: false })),
+      ).rejects.toBeInstanceOf(UnverifiedEmailLinkError);
+      expect(await findIdentity(cms, PROVIDER, 'devauth-subject-1')).toBeNull();
+    },
+  );
+
+  it('still links an unverified email to an existing viewer', async () => {
     const cms = await createTestRuntime();
-    const user = await createGlossaUser(cms, 'admin@example.com');
+    const user = await createGlossaUser(cms, 'admin@example.com', 'viewer');
 
     const resolved = await resolveOrLinkUser(
       cms,
@@ -82,6 +98,39 @@ describe('resolveOrLinkUser', () => {
     );
 
     expect(resolved?.id).toEqual(user.id);
+  });
+
+  it('keeps signing in an account that is already linked, verified or not', async () => {
+    const cms = await createTestRuntime();
+    const user = await createGlossaUser(cms, 'admin@example.com');
+    await resolveOrLinkUser(cms, PROVIDER, identity());
+
+    const resolved = await resolveOrLinkUser(
+      cms,
+      PROVIDER,
+      identity({ emailVerified: false }),
+    );
+
+    expect(resolved?.id).toEqual(user.id);
+  });
+
+  it('links from inside an account, but never takes an identity from someone else', async () => {
+    const cms = await createTestRuntime();
+    const admin = await createGlossaUser(cms, 'admin@example.com');
+    const other = await createGlossaUser(cms, 'other@example.com', 'editor');
+    const unverified = identity({ emailVerified: false });
+
+    expect(await isUserLinked(cms, PROVIDER, admin.id)).toBe(false);
+    expect(await linkIdentityToUser(cms, PROVIDER, unverified, admin.id)).toBe(
+      true,
+    );
+    expect(await isUserLinked(cms, PROVIDER, admin.id)).toBe(true);
+    expect(await linkIdentityToUser(cms, PROVIDER, unverified, other.id)).toBe(
+      false,
+    );
+
+    const resolved = await resolveOrLinkUser(cms, PROVIDER, unverified);
+    expect(resolved?.id).toEqual(admin.id);
   });
 
   it('denies an identity with no email at all, which cannot become a user row', async () => {

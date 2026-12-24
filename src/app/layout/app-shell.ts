@@ -7,6 +7,7 @@ import { LmnLanguageIcon } from 'lumen-icons/language';
 import { LmnXMarkIcon } from 'lumen-icons/x-mark';
 
 import { AuthClient } from '../auth/auth-client';
+import { DevAuthLink } from '../auth/devauth-link';
 import { injectI18n } from '@etyma/angular';
 
 import { i18n, SUPPORTED_LOCALES } from '../i18n/i18n';
@@ -28,6 +29,7 @@ import { UnsavedChanges } from './unsaved-changes';
 @Component({
   selector: 'app-shell',
   imports: [
+    DevAuthLink,
     RouterLink,
     RouterLinkActive,
     LmnArrowLeftStartOnRectangleIcon,
@@ -95,6 +97,7 @@ import { UnsavedChanges } from './unsaved-changes';
                 />
                 {{ t('nav.logout') }}
               </ui-button>
+              <app-devauth-link class="grid gap-2" />
             </div>
           }
 
@@ -198,6 +201,7 @@ import { UnsavedChanges } from './unsaved-changes';
                 />
                 {{ t('nav.logout') }}
               </ui-button>
+              <app-devauth-link class="grid gap-2" />
             </div>
           }
 

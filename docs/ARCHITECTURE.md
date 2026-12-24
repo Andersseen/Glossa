@@ -33,7 +33,8 @@ Browser
   -> GET /api/auth/sso/callback      (server-side code exchange, DevAuth userinfo)
   -> identity resolved: issuer/provider + subject
        -> existing `external_identities` mapping, or
-       -> first-time link to an existing Glossa user with the same email, or
+       -> first-time link to an existing Glossa user with the same email
+          (admin/editor accounts only if DevAuth verified that email), or
        -> a new user provisioned from the identity (first ever -> admin,
           afterwards -> viewer)
   -> Glossa's own opaque session created (sso_sessions, SHA-256 token hash only)
@@ -48,9 +49,23 @@ The trust boundary is deliberate: DevAuth decides _who may hold an identity_ (it
 signup allowlist to every account-creation path and fails closed), so Glossa provisions a
 user for any identity it vouches for rather than running a second gate on the same question.
 Glossa decides _what that person may do_ — the role on their local user row, which DevAuth
-can neither set nor influence. Note this means `email_verified` is not used as a gate: this
-provider has no transactional email configured and runs with `requireEmailVerification:
-false`, so legitimate accounts there carry `email_verified: false`.
+can neither set nor influence.
+
+**`email_verified` matters in one place only: inheriting an account that can write.** An
+unverified email still signs in, still gets a new `viewer`, and still adopts an existing
+`viewer`. It never adopts an existing `admin` or `editor`: the sign-in is refused with
+`email_not_verified`. That person signs in with their Glossa password and chooses "Link DevAuth",
+which proves they own both. Identities already linked are found by issuer and subject, so this
+check never touches them. Linking (`/api/auth/sso/link`) requires a same-origin request and a
+signed-in user, whose id travels in the signed transaction cookie; the callback only links while
+that same user is still signed in, and an identity that belongs to another account is refused.
+
+**Password sign-in is limited** (`src/server/services/signin-limits.service.ts`): five wrong
+passwords in a row on one account, or twenty from one address, and that account or address waits
+15 minutes (`429 TOO_MANY_ATTEMPTS` with `Retry-After`). Attempts are counted before the password
+is checked, so simultaneous guesses cannot slip past. The counters live in `signin_attempts`,
+keyed by a hash: neither the email nor the address is stored. The answer is the same whether or
+not the account exists. DevAuth sign-in is not affected, so nobody can be locked out of it.
 
 `CompositeAuthAdapter([GlossaSsoAuthAdapter, UsersCollectionAuthAdapter, ApiKeyAuthAdapter])`
 (`src/server/cms/runtime.ts`) is the single auth boundary every protected route already

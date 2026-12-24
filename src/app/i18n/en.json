@@ -70,7 +70,16 @@
     "submitting": "Signing in...",
     "required": "Email and password are required.",
     "invalid": "Invalid email or password.",
-    "failed": "Sign in failed."
+    "failed": "Sign in failed.",
+    "emailNotVerified": "An admin or editor account already uses this email, and DevAuth has not verified it. Sign in with your Glossa password and then choose “Link DevAuth”.",
+    "tooMany": ".input {$minutes :number}\n.match $minutes\none {{Too many wrong passwords. Wait {$minutes} minute or continue with DevAuth.}}\n* {{Too many wrong passwords. Wait {$minutes} minutes or continue with DevAuth.}}"
+  },
+  "devauth": {
+    "link": "Link DevAuth",
+    "linking": "Redirecting…",
+    "linked": "DevAuth is linked. You can sign in with it from now on.",
+    "inUse": "That DevAuth identity already belongs to another Glossa account.",
+    "error": "Could not start linking DevAuth. Try again shortly."
   },
   "notFound": {
     "title": "Page not found",

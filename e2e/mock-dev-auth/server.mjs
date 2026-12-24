@@ -64,7 +64,7 @@ function identityForEmail(email) {
   return {
     subject: `mock-${email}`,
     email,
-    emailVerified: true,
+    emailVerified: !email.startsWith('unverified-'),
     name: email.split('@')[0],
   };
 }

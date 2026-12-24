@@ -5,6 +5,7 @@ import { catalogsCollection } from './catalogs';
 import { deployHooksCollection } from './deploy-hooks';
 import { externalIdentitiesCollection } from './external-identities';
 import { projectsCollection } from './projects';
+import { signinAttemptsCollection } from './signin-attempts';
 import { ssoSessionsCollection } from './sso-sessions';
 import { usersCollection } from './users';
 
@@ -21,6 +22,7 @@ export const collections = [
   ssoSessionsCollection,
   deployHooksCollection,
   catalogChangesCollection,
+  signinAttemptsCollection,
 ] satisfies [
   typeof typedUsersCollection,
   typeof projectsCollection,
@@ -29,4 +31,5 @@ export const collections = [
   typeof ssoSessionsCollection,
   typeof deployHooksCollection,
   typeof catalogChangesCollection,
+  typeof signinAttemptsCollection,
 ];
