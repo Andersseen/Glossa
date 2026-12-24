@@ -27,8 +27,11 @@ import { getCatalog } from './catalog.service';
 import { createProjectToken } from './project-token.service';
 import { createProject, deleteProject } from './project.service';
 
-/** Through the real routes, against the D1 engine Wrangler runs locally. */
-describe('catalog history', () => {
+/**
+ * Through the real routes, against the D1 engine Wrangler runs locally. Its round trips take several
+ * milliseconds each and some tests make hundreds, hence the longer timeout.
+ */
+describe('catalog history', { timeout: 30_000 }, () => {
   let d1: LocalD1;
   let cms: GlossaCmsRuntime;
   let editor: string;

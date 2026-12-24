@@ -17,7 +17,8 @@ const PASSWORD = 'correct-password';
 const MINUTE = 60_000;
 
 /** Through the real sign-in route, against the D1 engine Wrangler runs locally. */
-describe('password sign-in limits', () => {
+// Some tests make dozens of round trips to the local D1 engine, hence the longer timeout.
+describe('password sign-in limits', { timeout: 30_000 }, () => {
   let d1: LocalD1;
   let cms: GlossaCmsRuntime;
   let nextIp = 1;
