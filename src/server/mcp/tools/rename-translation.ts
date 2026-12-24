@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import { hasCommittedWrite } from '../../domain/deploy-hook';
+import { tokenAuthor } from '../../http/change-author';
 import type { ProjectMachineContext } from '../../http/machine-http';
 import { renameProjectTranslationKey } from '../../services/translation-lifecycle.service';
 import { McpScopeError, toToolError } from '../errors';
@@ -48,6 +49,7 @@ export function registerRenameTranslationTool(
           machine.cms,
           machine.project,
           { key, newKey, expectedRevisions },
+          tokenAuthor(machine),
         );
 
         if (hasCommittedWrite(result.results)) {

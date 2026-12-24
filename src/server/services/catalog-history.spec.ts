@@ -1,0 +1,399 @@
+import { createApp, toWebHandler, type EventHandler } from 'h3';
+
+import {
+  getCmsRuntime,
+  getPasswordAuthAdapter,
+  type GlossaCmsRuntime,
+} from '../cms/runtime';
+import { syncGlossaSchema } from '../cms/schema';
+import mcpHandler from '../mcp/route-handler';
+import machinePutHandler from '../routes/api/machine/v1/catalogs/[locale].put';
+import deleteCatalogHandler from '../routes/api/projects/[slug]/catalogs/[locale].delete';
+import editorPutHandler from '../routes/api/projects/[slug]/catalogs/[locale].put';
+import importHandler from '../routes/api/projects/[slug]/catalogs/import.post';
+import restoreHandler from '../routes/api/projects/[slug]/history/[changeId]/restore.post';
+import historyHandler from '../routes/api/projects/[slug]/history/index.get';
+import deleteKeyHandler from '../routes/api/projects/[slug]/translations/delete.post';
+import patchHandler from '../routes/api/projects/[slug]/translations/index.patch';
+import createKeyHandler from '../routes/api/projects/[slug]/translations/index.post';
+import renameHandler from '../routes/api/projects/[slug]/translations/rename.post';
+import {
+  createLocalD1,
+  TEST_AUTH_SECRET,
+  type LocalD1,
+} from '../testing/local-d1';
+import type { CatalogHistoryPage } from './catalog-history.service';
+import { getCatalog } from './catalog.service';
+import { createProjectToken } from './project-token.service';
+import { createProject, deleteProject } from './project.service';
+
+/** Through the real routes, against the D1 engine Wrangler runs locally. */
+describe('catalog history', () => {
+  let d1: LocalD1;
+  let cms: GlossaCmsRuntime;
+  let editor: string;
+  let viewer: string;
+  let token: string;
+
+  beforeAll(async () => {
+    d1 = await createLocalD1();
+    await syncGlossaSchema(d1.db);
+    cms = await getCmsRuntime({ DB: d1.db, AUTH_SECRET: TEST_AUTH_SECRET });
+    editor = await signIn('editor');
+    viewer = await signIn('viewer');
+  });
+
+  afterAll(() => d1.dispose());
+
+  async function signIn(role: 'editor' | 'viewer'): Promise<string> {
+    const auth = getPasswordAuthAdapter(cms);
+    const email = `${role}@example.com`;
+    await auth.createUser({ email, password: 'correct-password', role });
+    const login = await auth.login(email, 'correct-password');
+    if (!login.ok) throw new Error('Could not sign in.');
+    return login.token;
+  }
+
+  async function setUp(slug: string): Promise<void> {
+    const project = await createProject(cms, {
+      name: slug,
+      slug,
+      sourceLocale: 'en',
+      locales: ['en', 'es'],
+    });
+    const created = await createProjectToken(cms, project, {
+      name: 'CI bot',
+      scopes: ['catalog:read', 'catalog:write'],
+    });
+    token = created.secret;
+  }
+
+  async function send(
+    handler: EventHandler,
+    method: string,
+    path: string,
+    { body, as = editor, headers = {} }: SendOptions = {},
+  ) {
+    const app = createApp({
+      onRequest: (event) => {
+        event.context['cloudflare'] = {
+          env: { DB: d1.db, AUTH_SECRET: TEST_AUTH_SECRET },
+        };
+      },
+    });
+    app.use(handler);
+    const response = await toWebHandler(app)(
+      new Request(`https://glossa.test${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${as}`,
+          'content-type': 'application/json',
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
+  const history = async (slug: string, page = 1) =>
+    (
+      await send(
+        historyHandler,
+        'GET',
+        `/api/projects/${slug}/history?page=${page}`,
+      )
+    ).body as CatalogHistoryPage;
+
+  const restore = (slug: string, id: string, as = editor) =>
+    send(
+      restoreHandler,
+      'POST',
+      `/api/projects/${slug}/history/${id}/restore`,
+      { as },
+    );
+
+  const save = async (slug: string, content: unknown, locale = 'en') => {
+    const current = await getCatalog(cms, slug, locale).catch(() => null);
+    const saved = await send(
+      editorPutHandler,
+      'PUT',
+      `/api/projects/${slug}/catalogs/${locale}`,
+      { body: { content, expectedRevision: current?.revision } },
+    );
+    expect(saved.status).toBe(200);
+  };
+
+  const revisionOf = async (slug: string) =>
+    (await getCatalog(cms, slug, 'en')).revision;
+
+  it('records who, when, both revisions and only the changed texts, whatever the way in', async () => {
+    const slug = 'all-ways';
+    await setUp(slug);
+    const api = `/api/projects/${slug}`;
+    const person = { type: 'person', name: 'editor@example.com' };
+    const machine = { type: 'token', name: 'CI bot' };
+
+    const writes: [string, () => Promise<unknown>, object][] = [
+      ['JSON editor', () => save(slug, { a: '1', keep: 'x' }), person],
+      [
+        'workspace edit',
+        async () =>
+          send(patchHandler, 'PATCH', `${api}/translations`, {
+            body: {
+              key: 'a',
+              changes: [
+                {
+                  locale: 'en',
+                  value: '2',
+                  expectedRevision: await revisionOf(slug),
+                },
+              ],
+            },
+          }),
+        person,
+      ],
+      [
+        'new key',
+        async () =>
+          send(createKeyHandler, 'POST', `${api}/translations`, {
+            body: {
+              key: 'b',
+              values: { en: 'B' },
+              expectedRevisions: { en: await revisionOf(slug) },
+            },
+          }),
+        person,
+      ],
+      [
+        'rename',
+        async () =>
+          send(renameHandler, 'POST', `${api}/translations/rename`, {
+            body: {
+              key: 'b',
+              newKey: 'c',
+              expectedRevisions: { en: await revisionOf(slug) },
+            },
+          }),
+        person,
+      ],
+      [
+        'key deletion',
+        async () =>
+          send(deleteKeyHandler, 'POST', `${api}/translations/delete`, {
+            body: {
+              key: 'c',
+              expectedRevisions: { en: await revisionOf(slug) },
+            },
+          }),
+        person,
+      ],
+      [
+        'import',
+        async () =>
+          send(importHandler, 'POST', `${api}/catalogs/import`, {
+            body: {
+              catalogs: [
+                {
+                  locale: 'en',
+                  content: { a: '3', keep: 'x' },
+                  replaceExisting: true,
+                  expectedRevision: await revisionOf(slug),
+                },
+              ],
+            },
+          }),
+        person,
+      ],
+      [
+        'machine API',
+        async () =>
+          send(machinePutHandler, 'PUT', '/api/machine/v1/catalogs/en', {
+            as: token,
+            headers: { 'if-match': `"${await revisionOf(slug)}"` },
+            body: { content: { a: '4', keep: 'x' } },
+          }),
+        machine,
+      ],
+      ...(
+        [
+          ['set_translation', { locale: 'en', key: 'a', value: '5' }],
+          ['set_translations', { locales: { en: { values: { a: '6' } } } }],
+          ['rename_translation', { key: 'a', newKey: 'z' }],
+          ['delete_translation', { key: 'z' }],
+        ] as const
+      ).map(([name, args]): [string, () => Promise<unknown>, object] => [
+        name,
+        async () => callTool(name, args, await revisionOf(slug)),
+        machine,
+      ]),
+      [
+        'catalog deletion',
+        () => send(deleteCatalogHandler, 'DELETE', `${api}/catalogs/en`),
+        person,
+      ],
+    ];
+
+    let previousRevision: string | null = null;
+    for (const [name, write, author] of writes) {
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      await write();
+      const [entry] = (await history(slug)).entries;
+      const revision = await revisionOf(slug).catch(() => null);
+
+      expect(entry, name).toMatchObject({
+        locale: 'en',
+        author,
+        previousRevision,
+        revision,
+      });
+      expect(Date.parse(entry!.changedAt), name).toBeGreaterThan(0);
+      previousRevision = revision;
+    }
+
+    const { entries } = await history(slug);
+    expect(entries).toHaveLength(writes.length);
+    expect(entries.map(({ changes }) => changes).reverse()).toEqual([
+      [change('a', null, '1'), change('keep', null, 'x')],
+      [change('a', '1', '2')],
+      [change('b', null, 'B')],
+      [change('b', 'B', null), change('c', null, 'B')],
+      [change('c', 'B', null)],
+      [change('a', '2', '3')],
+      [change('a', '3', '4')],
+      [change('a', '4', '5')],
+      [change('a', '5', '6')],
+      [change('a', '6', null), change('z', null, '6')],
+      [change('z', '6', null)],
+      [change('keep', 'x', null)],
+    ]);
+  });
+
+  it('does not record a refused write or one that changes no text', async () => {
+    await setUp('quiet');
+    await save('quiet', { a: '1' });
+    await save('quiet', { a: '1' });
+    const refused = await send(
+      editorPutHandler,
+      'PUT',
+      '/api/projects/quiet/catalogs/en',
+      { body: { content: { a: '2' }, expectedRevision: 'stale' } },
+    );
+
+    expect(refused.status).toBe(412);
+    expect((await history('quiet')).entries).toHaveLength(1);
+  });
+
+  it('restores one change without touching later edits, and the restore can be undone', async () => {
+    await setUp('undo');
+    await save('undo', { a: 'good', b: '1' });
+    await save('undo', { a: 'bad', b: '1' });
+    await save('undo', { a: 'bad', b: '2' });
+    const [, mistake] = (await history('undo')).entries;
+
+    const response = await restore('undo', mistake!.id);
+
+    expect(response.body).toEqual({ locale: 'en', restored: true });
+    expect((await getCatalog(cms, 'undo', 'en')).content).toEqual({
+      a: 'good',
+      b: '2',
+    });
+
+    const [undo] = (await history('undo')).entries;
+    expect(undo).toMatchObject({
+      author: { name: 'editor@example.com' },
+      changes: [change('a', 'bad', 'good')],
+    });
+    await restore('undo', undo!.id);
+    expect((await getCatalog(cms, 'undo', 'en')).content).toEqual({
+      a: 'bad',
+      b: '2',
+    });
+  });
+
+  it('brings a deleted catalog back, and says when there is nothing to restore', async () => {
+    await setUp('deleted');
+    await save('deleted', { a: '1' });
+    await send(
+      deleteCatalogHandler,
+      'DELETE',
+      '/api/projects/deleted/catalogs/en',
+    );
+    const [deletion] = (await history('deleted')).entries;
+
+    await restore('deleted', deletion!.id);
+    expect((await getCatalog(cms, 'deleted', 'en')).content).toEqual({
+      a: '1',
+    });
+
+    const again = await restore('deleted', deletion!.id);
+    expect(again.body).toEqual({ locale: 'en', restored: false });
+  });
+
+  it('refuses a restore that no longer fits, a viewer, and a change of another project', async () => {
+    await setUp('one');
+    await setUp('other');
+    await save('one', { menu: 'Menu', x: '1' });
+    await save('one', { x: '1' });
+    const [removal] = (await history('one')).entries;
+    await save('one', { menu: { title: 'Menu' }, x: '1' });
+
+    expect((await restore('one', removal!.id)).status).toBe(409);
+    expect((await restore('one', removal!.id, viewer)).status).toBe(403);
+    expect((await restore('one', removal!.id, token)).status).toBe(401);
+    expect((await restore('other', removal!.id)).status).toBe(404);
+    expect((await getCatalog(cms, 'one', 'en')).content).toEqual({
+      menu: { title: 'Menu' },
+      x: '1',
+    });
+  });
+
+  it('pages the history and deletes it with the project', async () => {
+    await setUp('long');
+    for (let n = 1; n <= 21; n += 1) await save('long', { a: String(n) });
+
+    const first = await history('long');
+    const second = await history('long', 2);
+    expect([first.entries.length, first.hasMore]).toEqual([20, true]);
+    expect([second.entries.length, second.hasMore]).toEqual([1, false]);
+
+    const others = await cms.count({ collection: 'catalog_changes' });
+    await deleteProject(cms, 'long');
+    expect(await cms.count({ collection: 'catalog_changes' })).toBe(
+      others - 21,
+    );
+  });
+
+  function callTool(name: string, args: object, revision: string) {
+    const locales = (args as { locales?: { en: object } }).locales;
+    const withRevision = locales
+      ? { locales: { en: { ...locales.en, expectedRevision: revision } } }
+      : {
+          ...args,
+          ...(name === 'set_translation'
+            ? { expectedRevision: revision }
+            : { expectedRevisions: { en: revision } }),
+        };
+
+    return send(mcpHandler, 'POST', '/mcp', {
+      as: token,
+      headers: { accept: 'application/json, text/event-stream' },
+      body: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: withRevision },
+      },
+    });
+  }
+});
+
+type SendOptions = {
+  body?: unknown;
+  as?: string;
+  headers?: Record<string, string>;
+};
+
+function change(key: string, before: string | null, after: string | null) {
+  return { path: [key], before, after };
+}

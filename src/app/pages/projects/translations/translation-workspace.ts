@@ -493,7 +493,7 @@ export class TranslationWorkspace implements OnInit {
   }
 
   /** The editor stays on screen while it re-reads, so text typed before a conflict survives. */
-  protected async reload(): Promise<void> {
+  async reload(): Promise<void> {
     if (this.project()) {
       this.reloading.set(true);
     } else {

@@ -2,6 +2,7 @@ import { eventHandler, readBody } from 'h3';
 
 import { requireWriteUser } from '../../../../../http/auth-http';
 import { getProjectSlug } from '../../../../../http/catalog-http';
+import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
 import { scheduleDeployHookAfterWrites } from '../../../../../http/deploy-hook-http';
 import {
@@ -17,11 +18,16 @@ import { renameProjectTranslationKey } from '../../../../../services/translation
  */
 export default eventHandler(async (event) => {
   try {
-    await requireWriteUser(event);
+    const user = await requireWriteUser(event);
     const cms = await getRuntimeForEvent(event);
     const body = await readBody(event);
     const slug = getProjectSlug(event);
-    const response = await renameProjectTranslationKey(cms, slug, body ?? {});
+    const response = await renameProjectTranslationKey(
+      cms,
+      slug,
+      body ?? {},
+      personAuthor(user),
+    );
 
     // Project-wide across every catalog, but one logical operation → one rebuild.
     scheduleDeployHookAfterWrites(event, cms, slug, response.results);

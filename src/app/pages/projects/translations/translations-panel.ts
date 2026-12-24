@@ -4,22 +4,24 @@ import {
   Component,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { i18n } from '../../../i18n/i18n';
 import { cn } from '../../../ui/utils';
+import { CatalogHistory } from './catalog-history';
 import { TranslationAnalysisPanel } from './translation-analysis';
 import { TranslationWorkspace } from './translation-workspace';
 
-type TranslationsMode = 'workspace' | 'analysis';
+type TranslationsMode = 'workspace' | 'analysis' | 'history';
 
 const MODE_BUTTON_BASE =
   'rounded-md px-3 py-1 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
  * The Translations tab's own lightweight mode switch — Workspace stays the default surface for
- * everyday editing, Analysis is a supplementary read-only view. Not a second top-level project
- * tab: both modes live inside the one `Translations` tab in the project page.
+ * everyday editing, Analysis and History are supplementary views. Not second top-level project
+ * tabs: all modes live inside the one `Translations` tab in the project page.
  *
  * A plain segmented button group (the same idiom `TranslationWorkspace` already uses for its
  * All/Missing/Complete filter) rather than a second, nested `ui-tabs` — `ui-tabs` wraps
@@ -28,7 +30,7 @@ const MODE_BUTTON_BASE =
  */
 @Component({
   selector: 'app-translations-panel',
-  imports: [TranslationAnalysisPanel, TranslationWorkspace],
+  imports: [CatalogHistory, TranslationAnalysisPanel, TranslationWorkspace],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -52,6 +54,14 @@ const MODE_BUTTON_BASE =
       >
         {{ t('workspace.analysis') }}
       </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="mode() === 'history'"
+        (click)="selectMode('history')"
+        [class]="modeButtonClass('history')"
+      >
+        {{ t('history.title') }}
+      </button>
     </div>
 
     <div class="mt-6" [class.hidden]="mode() !== 'workspace'">
@@ -70,6 +80,15 @@ const MODE_BUTTON_BASE =
         />
       </div>
     }
+
+    @if (mode() === 'history') {
+      <app-catalog-history
+        class="mt-6 block"
+        [projectSlug]="projectSlug()"
+        [canWrite]="canWrite()"
+        (restored)="workspace().reload()"
+      />
+    }
   `,
 })
 export class TranslationsPanel {
@@ -78,6 +97,7 @@ export class TranslationsPanel {
   readonly projectSlug = input.required<string>();
   readonly canWrite = input(false);
 
+  protected readonly workspace = viewChild.required(TranslationWorkspace);
   protected readonly mode = signal<TranslationsMode>('workspace');
   /** Analysis is only fetched once the human actually opens it, same as the Workspace lazy-mounts on the Translations tab. */
   protected readonly analysisOpened = signal(false);

@@ -388,6 +388,27 @@
     "unsaved": ".input {$count :number}\n.match $count\none {{{$count} незбережена зміна}}\nfew {{{$count} незбережені зміни}}\nmany {{{$count} незбережених змін}}\n* {{{$count} незбереженої зміни}}",
     "partlySaved": "Збережено: {$locales}. {$conflict}"
   },
+  "history": {
+    "title": "Історія",
+    "loading": "Завантаження історії",
+    "error": "Не вдалося завантажити історію.",
+    "empty": "Змін ще не записано. Історія почнеться з наступного збереження.",
+    "byToken": "{$name} (токен доступу)",
+    "unknownAuthor": "Невідомий автор",
+    "catalogCreated": "Каталог створено",
+    "catalogDeleted": "Каталог видалено",
+    "before": "Було",
+    "after": "Стало",
+    "none": "Не існувало",
+    "more": ".input {$count :number}\n.match $count\none {{І ще {$count} текст}}\nfew {{І ще {$count} тексти}}\n* {{І ще {$count} текстів}}",
+    "restore": "Відновити попередні тексти",
+    "restoring": "Відновлення...",
+    "restored": "Попередні тексти відновлено: {$locale}.",
+    "unchanged": "Нічого відновлювати: {$locale} уже має ці тексти.",
+    "restoreError": "Не вдалося відновити попередні тексти.",
+    "loadMore": "Показати давніші зміни",
+    "notStored": "Видалено"
+  },
   "serverErrors": {
     "CATALOG_VALIDATION_FAILED": "Вміст каталогу неправильний.",
     "CATALOG_NOT_FOUND": "Каталог не знайдено.",
@@ -411,6 +432,8 @@
     "TRANSLATION_KEY_EXISTS": "Такий ключ уже є. Виберіть інший.",
     "TRANSLATION_NOT_FOUND": "Такого ключа більше немає.",
     "TRANSLATION_VALIDATION_FAILED": "Переклад неправильний.",
-    "TRANSLATION_WRITE_NOT_ATTEMPTED": "Не збережено: не вдалося зберегти іншу мову цієї зміни."
+    "TRANSLATION_WRITE_NOT_ATTEMPTED": "Не збережено: не вдалося зберегти іншу мову цієї зміни.",
+    "CATALOG_CHANGE_NOT_FOUND": "Цієї зміни немає в історії проєкту.",
+    "CATALOG_RESTORE_BLOCKED": "Попередній текст не можна повернути: його ключ тепер містить інші ключі або сам лежить усередині іншого тексту."
   }
 }

@@ -12,6 +12,8 @@ import {
   type CatalogContent,
   type CatalogRecord,
 } from '../domain/catalog';
+import type { ChangeAuthor } from '../domain/catalog-change';
+import { recordCatalogChange } from './catalog-history.service';
 import { resolveProject, type ProjectRef } from './project.service';
 
 const CATALOGS_COLLECTION = 'catalogs';
@@ -108,6 +110,7 @@ export async function getCatalog(
  * the revision it last read (`ifMatch`); without one it may only create. The database itself decides,
  * in the statement that writes, so of any number of simultaneous writers based on one revision
  * exactly one succeeds and the rest get `CatalogRevisionConflictError` with the current revision.
+ * Being the only way in is also what makes the history complete: `author` is who it records.
  */
 export async function saveCatalogWithPrecondition(
   cms: GlossaCmsRuntime,
@@ -115,6 +118,7 @@ export async function saveCatalogWithPrecondition(
   locale: string,
   content: unknown,
   precondition: CatalogWritePrecondition,
+  author?: ChangeAuthor,
 ): Promise<CatalogRecord> {
   const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
@@ -131,7 +135,16 @@ export async function saveCatalogWithPrecondition(
       throw new CatalogRevisionConflictError(null);
     }
 
-    return createCatalog(cms, project.id, locale, change);
+    const created = await createCatalog(cms, project.id, locale, change);
+    await recordCatalogChange(cms, {
+      projectId: project.id,
+      locale,
+      author,
+      changedAt: change.updatedAt,
+      before: null,
+      after: change,
+    });
+    return created;
   }
 
   const currentRevision = readRevision(existing);
@@ -158,6 +171,15 @@ export async function saveCatalogWithPrecondition(
     throw await revisionConflict(cms, project.id, locale);
   }
 
+  await recordCatalogChange(cms, {
+    projectId: project.id,
+    locale,
+    author,
+    changedAt: change.updatedAt,
+    before: { content: existing.content, revision: currentRevision },
+    after: change,
+  });
+
   return toCatalogRecord(result.record as unknown as CatalogDocument);
 }
 
@@ -165,6 +187,7 @@ export async function deleteCatalog(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
   locale: string,
+  author?: ChangeAuthor,
 ): Promise<CatalogRecord> {
   const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
@@ -178,6 +201,15 @@ export async function deleteCatalog(
   const record = await cms.delete({
     collection: CATALOGS_COLLECTION,
     id: existing.id,
+  });
+
+  await recordCatalogChange(cms, {
+    projectId: project.id,
+    locale,
+    author,
+    changedAt: new Date().toISOString(),
+    before: { content: existing.content, revision: readRevision(existing) },
+    after: null,
   });
 
   return toCatalogRecord(record);

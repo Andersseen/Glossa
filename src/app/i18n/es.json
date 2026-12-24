@@ -388,6 +388,27 @@
     "unsaved": ".input {$count :number}\n.match $count\none {{{$count} cambio sin guardar}}\n* {{{$count} cambios sin guardar}}",
     "partlySaved": "Guardado: {$locales}. {$conflict}"
   },
+  "history": {
+    "title": "Historial",
+    "loading": "Cargando el historial",
+    "error": "No se pudo cargar el historial.",
+    "empty": "Todavía no hay cambios registrados. El historial empieza con el próximo guardado.",
+    "byToken": "{$name} (token de acceso)",
+    "unknownAuthor": "Autor desconocido",
+    "catalogCreated": "Catálogo creado",
+    "catalogDeleted": "Catálogo eliminado",
+    "before": "Antes",
+    "after": "Después",
+    "none": "No existía",
+    "more": ".input {$count :number}\n.match $count\none {{Y {$count} texto más}}\n* {{Y {$count} textos más}}",
+    "restore": "Restaurar los textos anteriores",
+    "restoring": "Restaurando...",
+    "restored": "Textos anteriores restaurados en {$locale}.",
+    "unchanged": "No hay nada que restaurar: {$locale} ya tiene esos textos.",
+    "restoreError": "No se pudieron restaurar los textos anteriores.",
+    "loadMore": "Mostrar cambios más antiguos",
+    "notStored": "Eliminado"
+  },
   "serverErrors": {
     "CATALOG_VALIDATION_FAILED": "El contenido del catálogo no es válido.",
     "CATALOG_NOT_FOUND": "No se encontró el catálogo.",
@@ -411,6 +432,8 @@
     "TRANSLATION_KEY_EXISTS": "Esa clave ya existe. Elige otra.",
     "TRANSLATION_NOT_FOUND": "Esa clave ya no existe.",
     "TRANSLATION_VALIDATION_FAILED": "La traducción no es válida.",
-    "TRANSLATION_WRITE_NOT_ATTEMPTED": "No se guardó: falló otro idioma del mismo cambio."
+    "TRANSLATION_WRITE_NOT_ATTEMPTED": "No se guardó: falló otro idioma del mismo cambio.",
+    "CATALOG_CHANGE_NOT_FOUND": "Ese cambio no está en el historial de este proyecto.",
+    "CATALOG_RESTORE_BLOCKED": "Un texto anterior no puede volver: su clave ahora contiene otras claves, o está dentro de otro texto."
   }
 }

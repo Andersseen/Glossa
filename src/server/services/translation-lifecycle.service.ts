@@ -1,3 +1,4 @@
+import type { ChangeAuthor } from '../domain/catalog-change';
 import type { GlossaCmsRuntime } from '../cms/runtime';
 import type { CatalogContent } from '../domain/catalog';
 import type { Project } from '../domain/project';
@@ -108,6 +109,7 @@ export async function renameProjectTranslationKey(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
   input: RenameTranslationKeyInput,
+  author?: ChangeAuthor,
 ): Promise<TranslationLifecycleResponse> {
   const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
@@ -128,8 +130,12 @@ export async function renameProjectTranslationKey(
   requireSourceKeyExists(loaded, project.sourceLocale, oldPath);
   requireNoCollision(loaded, newPath, newKey);
 
-  const results = await writeAcrossCatalogs(cms, project, loaded, (content) =>
-    renameTranslationValue(content, oldPath, newPath),
+  const results = await writeAcrossCatalogs(
+    cms,
+    project,
+    loaded,
+    author,
+    (content) => renameTranslationValue(content, oldPath, newPath),
   );
 
   return {
@@ -151,6 +157,7 @@ export async function deleteProjectTranslationKey(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
   input: DeleteTranslationKeyInput,
+  author?: ChangeAuthor,
 ): Promise<TranslationLifecycleResponse> {
   const project = await resolveProject(cms, projectRef);
   const key = requireKey(input.key);
@@ -161,8 +168,12 @@ export async function deleteProjectTranslationKey(
   preflightRevisions(loaded, expectedRevisions);
   requireSourceKeyExists(loaded, project.sourceLocale, path);
 
-  const results = await writeAcrossCatalogs(cms, project, loaded, (content) =>
-    deleteTranslationValue(content, path),
+  const results = await writeAcrossCatalogs(
+    cms,
+    project,
+    loaded,
+    author,
+    (content) => deleteTranslationValue(content, path),
   );
 
   return {
@@ -244,6 +255,7 @@ async function writeAcrossCatalogs(
   cms: GlossaCmsRuntime,
   project: Project,
   loaded: LoadedCatalogs,
+  author: ChangeAuthor | undefined,
   transform: (content: CatalogContent) => CatalogContent,
 ): Promise<TranslationLifecycleWriteResult[]> {
   const results: TranslationLifecycleWriteResult[] = [];
@@ -269,6 +281,7 @@ async function writeAcrossCatalogs(
         locale,
         next,
         { ifMatch: revision },
+        author,
       );
       results.push({ locale, status: 'saved', revision: catalog.revision });
     } catch (error) {

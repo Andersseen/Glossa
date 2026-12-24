@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 
 import { hasCommittedWrite } from '../../domain/deploy-hook';
+import { tokenAuthor } from '../../http/change-author';
 import type { ProjectMachineContext } from '../../http/machine-http';
 import { deleteProjectTranslationKey } from '../../services/translation-lifecycle.service';
 import { McpScopeError, toToolError } from '../errors';
@@ -43,6 +44,7 @@ export function registerDeleteTranslationTool(
           machine.cms,
           machine.project,
           { key, expectedRevisions },
+          tokenAuthor(machine),
         );
 
         if (hasCommittedWrite(result.results)) {

@@ -1,5 +1,6 @@
 import type { CollectionDefinition } from '@forge-cms/core';
 
+import { catalogChangesCollection } from './catalog-changes';
 import { catalogsCollection } from './catalogs';
 import { deployHooksCollection } from './deploy-hooks';
 import { externalIdentitiesCollection } from './external-identities';
@@ -19,6 +20,7 @@ export const collections = [
   externalIdentitiesCollection,
   ssoSessionsCollection,
   deployHooksCollection,
+  catalogChangesCollection,
 ] satisfies [
   typeof typedUsersCollection,
   typeof projectsCollection,
@@ -26,4 +28,5 @@ export const collections = [
   typeof externalIdentitiesCollection,
   typeof ssoSessionsCollection,
   typeof deployHooksCollection,
+  typeof catalogChangesCollection,
 ];

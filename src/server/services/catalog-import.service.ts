@@ -1,3 +1,4 @@
+import type { ChangeAuthor } from '../domain/catalog-change';
 import {
   CatalogValidationError,
   countCatalogMessages,
@@ -124,6 +125,7 @@ export async function commitCatalogImport(
   cms: GlossaCmsRuntime,
   projectSlug: string,
   body: unknown,
+  author?: ChangeAuthor,
 ): Promise<CatalogImportCommitResult> {
   const project = await getProjectBySlug(cms, projectSlug);
   const labeled = labelImportBatch(normalizeImportBatch(body));
@@ -170,6 +172,7 @@ export async function commitCatalogImport(
         item.locale,
         item.content,
         item.precondition,
+        author,
       );
       results.push({
         locale: item.locale,

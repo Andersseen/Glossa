@@ -7,15 +7,21 @@ import {
   getProjectSlug,
   sendCatalogError,
 } from '../../../../../http/catalog-http';
+import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
 import { scheduleProjectDeployHook } from '../../../../../http/deploy-hook-http';
 
 export default eventHandler(async (event) => {
   try {
-    await requireWriteUser(event);
+    const user = await requireWriteUser(event);
     const cms = await getRuntimeForEvent(event);
     const slug = getProjectSlug(event);
-    const catalog = await deleteCatalog(cms, slug, getCatalogLocale(event));
+    const catalog = await deleteCatalog(
+      cms,
+      slug,
+      getCatalogLocale(event),
+      personAuthor(user),
+    );
 
     scheduleProjectDeployHook(event, cms, { slug });
 

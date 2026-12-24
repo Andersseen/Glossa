@@ -3,6 +3,7 @@ import { eventHandler, readBody, setResponseStatus } from 'h3';
 import { requireWriteUser } from '../../../../../http/auth-http';
 import { sendCatalogImportError } from '../../../../../http/catalog-import-http';
 import { getProjectSlug } from '../../../../../http/catalog-http';
+import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
 import { scheduleDeployHookAfterWrites } from '../../../../../http/deploy-hook-http';
 import { commitCatalogImport } from '../../../../../services/catalog-import.service';
@@ -15,11 +16,16 @@ import { commitCatalogImport } from '../../../../../services/catalog-import.serv
  */
 export default eventHandler(async (event) => {
   try {
-    await requireWriteUser(event);
+    const user = await requireWriteUser(event);
     const cms = await getRuntimeForEvent(event);
     const body = await readBody(event);
     const slug = getProjectSlug(event);
-    const result = await commitCatalogImport(cms, slug, body);
+    const result = await commitCatalogImport(
+      cms,
+      slug,
+      body,
+      personAuthor(user),
+    );
 
     // The whole batch is one logical import → one rebuild (preview never reaches here).
     scheduleDeployHookAfterWrites(event, cms, slug, result.results);
