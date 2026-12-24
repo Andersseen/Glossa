@@ -1,12 +1,32 @@
 import { createError, getRequestURL, type H3Event } from 'h3';
 
 /**
- * Public delivery must be revocable: disabling `publicDelivery` or deleting a project has to stop
- * the *next* request from being served. Cloudflare's Cache API is per-data-center and cannot be
- * purged globally, and any shared cache honoring `s-maxage` could keep serving a revoked catalog,
- * so every response (200, 304 and 404) is `no-store` and every request re-checks the project.
+ * For 200 and 304. Public delivery must be revocable: disabling `publicDelivery` or deleting a
+ * project has to stop the *next* request from being served. `max-age=0, must-revalidate` lets a
+ * browser keep its copy but makes it ask first, and that request re-checks the project. Never add
+ * `s-maxage` or `stale-while-revalidate`, nor Cloudflare's per-data-center Cache API: they could
+ * keep serving a revoked catalog.
  */
-export const DELIVERY_CACHE_HEADERS = { 'Cache-Control': 'no-store' } as const;
+export const DELIVERY_REVALIDATE_HEADERS = {
+  'Cache-Control': 'public, max-age=0, must-revalidate',
+} as const;
+
+/**
+ * Whether an `If-None-Match` header names this ETag, using the weak comparison HTTP requires here
+ * (RFC 9110, 13.1.2). It matters in practice: Cloudflare turns the ETag of a compressed response
+ * into `W/"..."`, which is what every browser then sends back.
+ */
+export function matchesIfNoneMatch(
+  header: string | undefined,
+  etag: string,
+): boolean {
+  if (!header) return false;
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, '');
+
+  return header
+    .split(',')
+    .some((tag) => tag.trim() === '*' || opaque(tag) === opaque(etag));
+}
 
 /**
  * `/i18n/*` is Glossa's one unauthenticated, public surface — deliberately not built
@@ -36,7 +56,10 @@ export function getDeliveryLocale(event: H3Event): string {
  * "Prefer 404 over 403 so project existence is not exposed unnecessarily").
  */
 export function sendDeliveryNotFound(): Response {
-  return new Response(null, { status: 404, headers: DELIVERY_CACHE_HEADERS });
+  return new Response(null, {
+    status: 404,
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 function getSegmentAfter(event: H3Event, marker: string): string {

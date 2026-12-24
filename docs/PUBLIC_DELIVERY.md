@@ -1,6 +1,6 @@
 # Public Delivery
 
-Glossa can serve a project's translation catalogs as public, cacheable JSON, directly to a
+Glossa can serve a project's translation catalogs as public JSON, directly to a
 running application — no authentication, no Glossa SDK, just `fetch()`. It is a deliberately
 separate, small surface from the human UI and the Machine API: `CatalogService`/
 `ProjectService` do the actual lookup in every case, so the three surfaces (UI, Machine API,
@@ -88,24 +88,29 @@ saved yet, both return `404` — identical to an unknown project or a disabled o
 
 ## Headers, CORS, and conditional requests
 
-Every catalog response carries:
+Every `200` catalog response carries:
 
 ```http
 Content-Type: application/json; charset=utf-8
 Access-Control-Allow-Origin: *
 ETag: "<catalog revision>"
-Cache-Control: no-store
+Cache-Control: public, max-age=0, must-revalidate
 ```
 
 `Access-Control-Allow-Origin: *` is unconditional — this is a public, credential-free,
 cross-origin-by-design surface, so it never mixes with the human UI's own cookie-based CORS
-semantics. `Cache-Control: no-store` is also set on `304` and `404` responses. A conditional
-request is honored, but only after the project's current state has been checked:
+semantics. `304` responses and the manifest use the same `Cache-Control`; `404` responses are
+`no-store`. A browser may therefore keep its copy, but has to ask before reusing it, and an
+unchanged catalog costs a small `304` instead of the whole file. A conditional request is honored
+only after the project's current state has been checked:
 
 ```bash
 curl -s -H 'If-None-Match: "<revision>"' "$GLOSSA_URL/i18n/volt-ui/en.json"
 # -> 304 Not Modified, no body
 ```
+
+Send the `ETag` back exactly as received. Cloudflare rewrites it to its weak form (`W/"..."`) when it
+compresses the response; Glossa accepts both.
 
 ## Freshness and revocation
 
@@ -143,11 +148,22 @@ catalog. Both were removed rather than papered over with a global purge.
   everywhere.
 - Glossa cannot recall copies already downloaded: browsers, third-party CDNs, build outputs
   (e.g. a static site generated from a catalog), and other applications keep whatever they
-  fetched. `no-store` tells compliant caches not to keep copies, but it is a request, not a
-  guarantee, and nothing HTTP offers can revoke content a client already has.
-- Tradeoff: every request now reads the project and catalog from D1 instead of being absorbed
-  by the 30-second edge cache. Consumers that want to cache should do so on their side (or at
-  build time) and accept that their copy is not revocable by Glossa.
+  fetched. `must-revalidate` tells compliant caches to ask before reusing a copy, but nothing HTTP
+  offers can revoke content a client already has.
+- Tradeoff: every request reads the project and catalog from D1 (two queries).
+
+### Consumers should keep their own copy
+
+Do not make a page wait for Glossa on every render, or fail when Glossa does. A site that renders on
+a server should:
+
+1. keep the last catalog it downloaded and serve pages from it;
+2. refresh it in the background once it is older than a chosen maximum age, sending the `ETag`;
+3. limit how long it waits for Glossa;
+4. fall back to its last copy, or to one bundled at build time, when Glossa does not answer.
+
+Etyma is where this cache belongs for sites that use it, so each site does not write its own. That
+copy is the consumer's: after delivery is disabled it lives until the consumer refreshes or drops it.
 
 ## Read-only
 

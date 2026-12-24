@@ -25,6 +25,8 @@ function webHandlerFor(handler: EventHandler) {
   return toWebHandler(app);
 }
 
+const REVALIDATE = 'public, max-age=0, must-revalidate';
+
 const manifestFetch = webHandlerFor(manifestHandler);
 const localeFetch = webHandlerFor(localeHandler);
 
@@ -55,7 +57,7 @@ describe('GET /i18n/:project/manifest.json', () => {
       'application/json; charset=utf-8',
     );
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
-    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Cache-Control')).toBe(REVALIDATE);
 
     const body = await response.json();
     expect(body.project).toEqual({
@@ -128,6 +130,25 @@ describe('GET /i18n/:project/:locale.json', () => {
     expect(second.status).toBe(304);
     expect(await second.text()).toBe('');
     expect(second.headers.get('ETag')).toBe(etag);
+  });
+
+  it('returns 304 to the weak ETag Cloudflare leaves on a compressed response', async () => {
+    const slug = 'catalog-weak-etag';
+    const cms = await setUpProject(slug);
+    await saveCatalog(cms, slug, 'en', { title: 'v1' });
+    const url = `https://glossa.test/i18n/${slug}/en.json`;
+    const etag = (await localeFetch(new Request(url))).headers.get('ETag')!;
+
+    const statusFor = async (header: string) =>
+      (
+        await localeFetch(
+          new Request(url, { headers: { 'If-None-Match': header } }),
+        )
+      ).status;
+
+    expect(await statusFor(`W/${etag}`)).toBe(304);
+    expect(await statusFor(`"other", W/${etag}`)).toBe(304);
+    expect(await statusFor('W/"other"')).toBe(200);
   });
 
   it('returns 404 for an unknown locale', async () => {
@@ -274,7 +295,7 @@ describe('revocation of public delivery', () => {
 
     const notModified = await localeFetch(conditional());
     expect(notModified.status).toBe(304);
-    expect(notModified.headers.get('Cache-Control')).toBe('no-store');
+    expect(notModified.headers.get('Cache-Control')).toBe(REVALIDATE);
 
     await updateProjectSettings(cms, slug, { publicDelivery: false });
 
@@ -302,7 +323,7 @@ describe('revocation of public delivery', () => {
     expect(await second.json()).toEqual({ title: 'v2' });
   });
 
-  it('marks every public response non-cacheable', async () => {
+  it('makes every copy ask again, and never stores a 404', async () => {
     const slug = 'revoke-headers';
     const cms = await setUpProject(slug);
     await saveCatalog(cms, slug, 'en', { title: 'v1' });
@@ -322,8 +343,8 @@ describe('revocation of public delivery', () => {
     expect(responses.map((response) => response.status)).toEqual([
       200, 200, 404, 404, 404,
     ]);
-    for (const response of responses) {
-      expect(response.headers.get('Cache-Control')).toBe('no-store');
-    }
+    expect(
+      responses.map((response) => response.headers.get('Cache-Control')),
+    ).toEqual([REVALIDATE, REVALIDATE, 'no-store', 'no-store', 'no-store']);
   });
 });
