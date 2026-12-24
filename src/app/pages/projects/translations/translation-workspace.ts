@@ -7,11 +7,13 @@ import {
   inject,
   input,
   signal,
+  untracked,
   type OnInit,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
+import { watchUnsavedChanges } from '../../../layout/unsaved-changes';
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
 import { UiError, UiFormField, UiLabel } from '../../../ui/form-field';
@@ -236,7 +238,12 @@ const FILTERS: { value: TranslationFilter; label: string }[] = [
               />
               @if (conflicted()) {
                 <div class="mt-4">
-                  <ui-button type="button" variant="outline" (click)="reload()">
+                  <ui-button
+                    type="button"
+                    variant="outline"
+                    [disabled]="reloading()"
+                    (click)="reload()"
+                  >
                     Reload translations
                   </ui-button>
                 </div>
@@ -301,6 +308,7 @@ export class TranslationWorkspace implements OnInit {
   protected readonly targetOnlyKeys = signal<Record<string, number>>({});
 
   protected readonly loading = signal(true);
+  protected readonly reloading = signal(false);
   protected readonly loadError = signal('');
 
   protected readonly search = signal('');
@@ -314,6 +322,8 @@ export class TranslationWorkspace implements OnInit {
 
   /** Unsaved value edits on the selected key disable Rename/Delete rather than risk discarding them. */
   protected readonly keyDirty = signal(false);
+
+  private readonly unsaved = watchUnsavedChanges(this.keyDirty);
 
   /** Derived locally so every count stays correct after a save or a create, with no re-fetch. */
   protected readonly summary = computed(() => {
@@ -398,7 +408,7 @@ export class TranslationWorkspace implements OnInit {
       }
 
       this.appliedFocusToken = request.token;
-      this.select(request.key);
+      untracked(() => this.select(request.key));
     });
   }
 
@@ -417,14 +427,27 @@ export class TranslationWorkspace implements OnInit {
   }
 
   protected select(key: string): void {
+    if (
+      key !== this.selectedKey() &&
+      !this.unsaved.confirmDiscard(this.keyDirty())
+    ) {
+      return;
+    }
+
     this.selectedKey.set(key);
     this.saveError.set('');
     this.justSaved.set(false);
     this.conflicted.set(false);
   }
 
+  /** The editor stays on screen while it re-reads, so text typed before a conflict survives. */
   protected async reload(): Promise<void> {
-    this.loading.set(true);
+    if (this.project()) {
+      this.reloading.set(true);
+    } else {
+      this.loading.set(true);
+    }
+
     await this.load();
   }
 
@@ -600,10 +623,19 @@ export class TranslationWorkspace implements OnInit {
       if (!stillExists) {
         this.selectedKey.set(workspace.entries[0]?.key ?? null);
       }
+
+      if (workspace.entries.length === 0) this.keyDirty.set(false);
     } catch {
-      this.loadError.set('Translations could not be loaded.');
+      const message = 'Translations could not be loaded.';
+
+      if (this.project()) {
+        this.saveError.set(message);
+      } else {
+        this.loadError.set(message);
+      }
     } finally {
       this.loading.set(false);
+      this.reloading.set(false);
     }
   }
 }

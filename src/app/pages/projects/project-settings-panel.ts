@@ -13,6 +13,7 @@ import { LmnPlusIcon } from 'lumen-icons/plus';
 import { LmnTrashIcon } from 'lumen-icons/trash';
 import { firstValueFrom } from 'rxjs';
 
+import { watchUnsavedChanges } from '../../layout/unsaved-changes';
 import { UiBadge } from '../../ui/badge';
 import { UiButton } from '../../ui/button';
 import { UiError, UiFormField, UiHint, UiLabel } from '../../ui/form-field';
@@ -429,6 +430,10 @@ export class ProjectSettingsPanel {
       !sameList(this.locales(), project.locales)
     );
   });
+
+  constructor() {
+    watchUnsavedChanges(this.dirty);
+  }
 
   private readonly sourceChanged = computed(
     () => this.sourceLocale() !== this.project().sourceLocale,

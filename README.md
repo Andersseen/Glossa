@@ -88,6 +88,15 @@ write, so an edit is visible to the machine API, MCP, and public delivery immedi
 publish step. MessageFormat syntax (`{$count :number}`, `{$year :number useGrouping=never}`)
 is stored exactly as typed and never reformatted.
 
+### Exporting catalogs
+
+- **Overview → Export project** downloads `<project>.json`: the project settings and every catalog.
+- **Export JSON** in a locale's advanced editor downloads `<project>.<locale>.json`, the plain
+  catalog the importer reads.
+
+Both come from `GET /api/projects/:slug/export` (`?locale=es` for one locale) and need any signed-in
+role.
+
 The per-locale **raw JSON editor** (`/projects/:slug/catalogs/:locale`) is still there,
 clearly marked as advanced — for bulk edits, cleanup, and anything the key-centric workspace
 deliberately does not cover.

@@ -4,14 +4,20 @@ import {
   Component,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
+import type { RouteMeta } from '@analogjs/router';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MOVEMENT_DIRECTIVES } from 'angular-movement';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
+import {
+  confirmLeavingUnsaved,
+  watchUnsavedChanges,
+} from '../../layout/unsaved-changes';
 import { PageHeader } from '../../layout/page-header';
 import { UiBadge } from '../../ui/badge';
 import {
@@ -42,6 +48,10 @@ type Catalog = {
   namespace: string;
   content: Record<string, unknown>;
   revision: string;
+};
+
+export const routeMeta: RouteMeta = {
+  canDeactivate: [confirmLeavingUnsaved],
 };
 
 @Component({
@@ -196,6 +206,11 @@ type Catalog = {
                 >
                   Back to translations
                 </a>
+                @if (catalogExists()) {
+                  <a [href]="exportUrl" download [class]="cancelLinkClass">
+                    Export JSON
+                  </a>
+                }
                 @if (canWrite()) {
                   <ui-button
                     type="button"
@@ -272,6 +287,8 @@ export default class CatalogEditorPage {
   protected readonly slug = this.route.snapshot.paramMap.get('slug') ?? '';
   protected readonly locale = this.route.snapshot.paramMap.get('locale') ?? '';
 
+  protected readonly exportUrl = `/api/projects/${encodeURIComponent(this.slug)}/export?locale=${encodeURIComponent(this.locale)}`;
+
   protected readonly cancelLinkClass = buttonVariants({
     variant: 'outline',
     size: 'md',
@@ -281,7 +298,12 @@ export default class CatalogEditorPage {
   protected readonly loading = signal(true);
   protected readonly loadError = signal('');
   protected readonly catalogExists = signal(false);
-  protected readonly editorText = signal('{}');
+  /** The stored catalog as the editor shows it; the text is unsaved while it differs. */
+  private readonly storedText = signal('{}');
+  protected readonly editorText = linkedSignal(() => this.storedText());
+  private readonly dirty = computed(
+    () => this.editorText() !== this.storedText() || this.keptDraft() !== null,
+  );
 
   /** Revision the editor's text is based on; `null` while the catalog does not exist. */
   private readonly revision = signal<string | null>(null);
@@ -302,6 +324,7 @@ export default class CatalogEditorPage {
   );
 
   constructor() {
+    watchUnsavedChanges(this.dirty);
     void this.loadAuthAndCatalog();
   }
 
@@ -393,6 +416,9 @@ export default class CatalogEditorPage {
           `/api/projects/${encodeURIComponent(this.slug)}/catalogs/${encodeURIComponent(this.locale)}`,
         ),
       );
+      // The user just confirmed deleting it: there is no text left to protect.
+      this.keptDraft.set(null);
+      this.showText('{}');
       await this.router.navigate(['/projects', this.slug]);
     } catch (error) {
       this.deleteError.set(
@@ -443,14 +469,20 @@ export default class CatalogEditorPage {
 
       this.revision.set(null);
       this.catalogExists.set(false);
-      this.editorText.set('{}');
+      this.showText('{}');
     }
   }
 
   private showCatalog(catalog: Catalog): void {
     this.revision.set(catalog.revision);
     this.catalogExists.set(true);
-    this.editorText.set(JSON.stringify(catalog.content, null, 2));
+    this.showText(JSON.stringify(catalog.content, null, 2));
+  }
+
+  /** Sets both: storing an identical text again must still replace what was typed. */
+  private showText(text: string): void {
+    this.storedText.set(text);
+    this.editorText.set(text);
   }
 }
 
