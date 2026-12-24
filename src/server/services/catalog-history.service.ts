@@ -1,4 +1,5 @@
 import type { CollectionDocument } from '@forge-cms/core';
+import type { AtomicWriteOperation } from '@forge-cms/db';
 
 import type { catalogChangesCollection } from '../cms/collections/catalog-changes';
 import type { GlossaCmsRuntime } from '../cms/runtime';
@@ -40,30 +41,27 @@ export class CatalogChangeNotFoundError extends Error {
 }
 
 /**
- * Adds a finished write to the history; a write that changed no text adds nothing. The catalog is
- * already saved at this point and Forge has no transaction across collections, so a failure here is
- * logged and not thrown: telling the author that a saved text was not saved would be worse.
+ * The history entry of a catalog write, to run in the same `atomicWrite` batch as the write itself:
+ * a text is never saved without its history, nor the other way round. Empty when no text changed.
  */
-export async function recordCatalogChange(
-  cms: GlossaCmsRuntime,
-  write: {
-    projectId: string;
-    locale: string;
-    author: ChangeAuthor | undefined;
-    changedAt: string;
-    before: { content: CatalogContent; revision: string | null } | null;
-    after: { content: CatalogContent; revision: string } | null;
-  },
-): Promise<void> {
+export function historyOperations(write: {
+  projectId: string;
+  locale: string;
+  author: ChangeAuthor | undefined;
+  changedAt: string;
+  before: { content: CatalogContent; revision: string | null } | null;
+  after: { content: CatalogContent; revision: string } | null;
+}): AtomicWriteOperation[] {
   const changes = diffCatalogs(
     write.before?.content ?? {},
     write.after?.content ?? {},
   );
 
-  if (changes.length === 0) return;
+  if (changes.length === 0) return [];
 
-  try {
-    await cms.create({
+  return [
+    {
+      type: 'create',
       collection: CHANGES_COLLECTION,
       data: {
         project: write.projectId,
@@ -75,10 +73,8 @@ export async function recordCatalogChange(
         revision: write.after?.revision ?? '',
         changes,
       },
-    });
-  } catch (error) {
-    console.error('Could not record a catalog change in the history', error);
-  }
+    },
+  ];
 }
 
 /** Newest first. */

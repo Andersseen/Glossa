@@ -284,6 +284,31 @@ describe('catalog history', () => {
     expect((await history('quiet')).entries).toHaveLength(1);
   });
 
+  it('keeps the text and its history together: one cannot be saved without the other', async () => {
+    await setUp('atomic');
+    await save('atomic', { a: '1' });
+    await d1.db.exec(
+      `CREATE TRIGGER fail_history BEFORE INSERT ON catalog_changes BEGIN SELECT RAISE(ABORT, 'no'); END`,
+    );
+
+    const saved = await send(
+      editorPutHandler,
+      'PUT',
+      '/api/projects/atomic/catalogs/en',
+      {
+        body: {
+          content: { a: '2' },
+          expectedRevision: await revisionOf('atomic'),
+        },
+      },
+    );
+    await d1.db.exec('DROP TRIGGER fail_history');
+
+    expect(saved.status).toBe(500);
+    expect((await getCatalog(cms, 'atomic', 'en')).content).toEqual({ a: '1' });
+    expect((await history('atomic')).entries).toHaveLength(1);
+  });
+
   it('restores one change without touching later edits, and the restore can be undone', async () => {
     await setUp('undo');
     await save('undo', { a: 'good', b: '1' });
