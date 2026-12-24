@@ -21,6 +21,7 @@ import {
   UiDrawerTitle,
 } from '../ui/drawer';
 import { UiNativeSelect } from '../ui/select';
+import { UnsavedChanges } from './unsaved-changes';
 
 @Component({
   selector: 'app-shell',
@@ -245,6 +246,7 @@ import { UiNativeSelect } from '../ui/select';
 })
 export class AppShell {
   protected readonly auth = inject(AuthClient);
+  private readonly unsaved = inject(UnsavedChanges);
   protected readonly menuButtonClass = buttonVariants({
     variant: 'outline',
     size: 'icon',
@@ -259,6 +261,8 @@ export class AppShell {
   }
 
   protected async logout(): Promise<void> {
-    await this.auth.logout();
+    if (!this.unsaved.confirmDiscard()) return;
+
+    await this.auth.logout(() => this.unsaved.forget());
   }
 }

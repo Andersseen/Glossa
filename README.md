@@ -92,6 +92,15 @@ The per-locale **raw JSON editor** (`/projects/:slug/catalogs/:locale`) is still
 clearly marked as advanced — for bulk edits, cleanup, and anything the key-centric workspace
 deliberately does not cover.
 
+### Exporting catalogs
+
+- **Overview → Export project** downloads `<project>.json`: the project settings and every catalog.
+- **Export JSON** in a locale's advanced editor downloads `<project>.<locale>.json`, the plain
+  catalog the importer reads.
+
+Both come from `GET /api/projects/:slug/export` (`?locale=es` for one locale) and need any signed-in
+role.
+
 The Translations tab also supports **create, edit, rename and delete** — the full lifecycle of
 a key — without ever opening JSON. **Rename key** and **Delete key** on the selected key act on
 the logical key across every configured locale in one operation, not one locale at a time:

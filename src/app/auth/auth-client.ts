@@ -57,8 +57,10 @@ export class AuthClient {
     window.location.href = `/api/auth/sso/login${query}`;
   }
 
-  async logout(): Promise<void> {
+  /** `onSignedOut` runs once the session is really over, before leaving the page. */
+  async logout(onSignedOut?: () => void): Promise<void> {
     await firstValueFrom(this.http.post('/api/auth/logout', {}));
+    onSignedOut?.();
     this.user.set(null);
     this.loaded.set(true);
     await this.router.navigate(['/signin']);

@@ -10,7 +10,7 @@ import {
 
 import { UiBadge } from '../../../ui/badge';
 import { UiButton } from '../../../ui/button';
-import { UiError, UiFormField, UiLabel } from '../../../ui/form-field';
+import { UiError, UiFormField, UiHint, UiLabel } from '../../../ui/form-field';
 import { UiTextarea } from '../../../ui/textarea';
 import { localeDisplayName } from './locale-label';
 import type {
@@ -26,12 +26,24 @@ type LocaleField = {
   original: string;
   value: string;
   dirty: boolean;
+  /** The stored value moved on after this edit began (someone else saved). */
+  changedMeanwhile: boolean;
   inputId: string;
 };
 
+type Drafts = Record<string, { value: string; base: string }>;
+
 @Component({
   selector: 'app-translation-key-editor',
-  imports: [UiBadge, UiButton, UiError, UiFormField, UiLabel, UiTextarea],
+  imports: [
+    UiBadge,
+    UiButton,
+    UiError,
+    UiFormField,
+    UiHint,
+    UiLabel,
+    UiTextarea,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="grid gap-6">
@@ -79,6 +91,12 @@ type LocaleField = {
               [readonly]="!canWrite()"
               spellcheck="false"
             />
+            @if (field.changedMeanwhile) {
+              <ui-hint>
+                Someone else saved a different text: “{{ field.original }}”.
+                Saving replaces it with yours.
+              </ui-hint>
+            }
           </ui-form-field>
         }
       </div>
@@ -125,11 +143,23 @@ export class TranslationKeyEditor {
   readonly dirtyChange = output<boolean>();
 
   /**
-   * Re-seeded whenever the selected key (or the entry the server just wrote back) changes, so
-   * switching keys never carries another key's text along, and a successful save leaves the
-   * fields matching what was actually stored.
+   * What the user typed, per locale, with the stored value they started from. Switching keys clears
+   * it. When the same key is re-read (after a save or a reload) only text that still differs from
+   * what is stored survives, so a reload after a conflict never throws typed text away.
    */
-  private readonly drafts = linkedSignal(() => this.originalValues());
+  private readonly drafts = linkedSignal<TranslationEntry, Drafts>({
+    source: this.entry,
+    computation: (entry, previous) => {
+      if (previous?.source.key !== entry.key) return {};
+
+      return Object.fromEntries(
+        Object.entries(previous.value).filter(
+          ([locale, draft]) =>
+            draft.value !== (entry.values[locale]?.value ?? ''),
+        ),
+      );
+    },
+  });
 
   constructor() {
     effect(() => this.dirtyChange.emit(this.dirtyLocales().length > 0));
@@ -143,7 +173,8 @@ export class TranslationKeyEditor {
 
     return this.orderedLocales().map((locale) => {
       const original = originals[locale] ?? '';
-      const value = drafts[locale] ?? '';
+      const draft = drafts[locale];
+      const value = draft?.value ?? original;
 
       return {
         locale,
@@ -153,6 +184,8 @@ export class TranslationKeyEditor {
         original,
         value,
         dirty: value !== original,
+        changedMeanwhile:
+          draft !== undefined && value !== original && draft.base !== original,
         inputId: `translation-${keyId}-${locale}`,
       };
     });
@@ -165,7 +198,12 @@ export class TranslationKeyEditor {
   );
 
   protected setDraft(locale: string, value: string): void {
-    this.drafts.update((drafts) => ({ ...drafts, [locale]: value }));
+    const stored = this.originalValues()[locale] ?? '';
+
+    this.drafts.update((drafts) => ({
+      ...drafts,
+      [locale]: { value, base: drafts[locale]?.base ?? stored },
+    }));
   }
 
   /** Only the locales the human actually touched are submitted — never the whole key. */

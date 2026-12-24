@@ -6,6 +6,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import type { RouteMeta } from '@analogjs/router';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MOVEMENT_DIRECTIVES } from 'angular-movement';
 import { LmnDocumentTextIcon } from 'lumen-icons/document-text';
@@ -13,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
+import { confirmLeavingUnsaved } from '../../layout/unsaved-changes';
 import { PageHeader } from '../../layout/page-header';
 import { AccessTokensPanel } from './access-tokens-panel';
 import { CatalogImportPanel } from './catalog-import/catalog-import-panel';
@@ -29,6 +31,7 @@ import {
   UiBreadcrumbSeparator,
   UiBreadcrumbs,
 } from '../../ui/breadcrumbs';
+import { buttonVariants } from '../../ui/button/variants';
 import { UiCard, UiCardContent } from '../../ui/card';
 import { UiSeparator } from '../../ui/separator';
 import {
@@ -41,6 +44,10 @@ import { UiSkeleton } from '../../ui/skeleton';
 
 type Catalog = {
   locale: string;
+};
+
+export const routeMeta: RouteMeta = {
+  canDeactivate: [confirmLeavingUnsaved],
 };
 
 @Component({
@@ -163,13 +170,24 @@ type Catalog = {
                     the Translations tab.
                   </p>
                 </div>
-                @if (canWrite()) {
-                  <app-catalog-import-panel
-                    [projectSlug]="project.slug"
-                    [project]="project"
-                    (imported)="reloadCatalogs()"
-                  />
-                }
+                <div class="flex flex-wrap items-center gap-3">
+                  @if (catalogs().length > 0) {
+                    <a
+                      [href]="exportUrl(project.slug)"
+                      download
+                      [class]="exportLinkClass"
+                    >
+                      Export project
+                    </a>
+                  }
+                  @if (canWrite()) {
+                    <app-catalog-import-panel
+                      [projectSlug]="project.slug"
+                      [project]="project"
+                      (imported)="reloadCatalogs()"
+                    />
+                  }
+                </div>
               </div>
               <ui-separator class="my-4" />
               <div class="border-border overflow-hidden rounded-lg border">
@@ -300,6 +318,15 @@ export default class ProjectDetailPage {
 
   constructor() {
     void this.load();
+  }
+
+  protected readonly exportLinkClass = buttonVariants({
+    variant: 'outline',
+    size: 'md',
+  });
+
+  protected exportUrl(slug: string): string {
+    return `/api/projects/${encodeURIComponent(slug)}/export`;
   }
 
   protected onTabChange(value: string | undefined): void {
