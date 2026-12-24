@@ -5,7 +5,7 @@ import { InMemoryStorageAdapter } from '@forge-cms/storage';
 
 import { collections, type GlossaCmsRuntime } from '../cms/runtime';
 import { DeployHookValidationError } from '../domain/deploy-hook';
-import { saveCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import {
   configureProjectDeployHook,
   deliverDeployHook,

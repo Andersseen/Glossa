@@ -2,7 +2,8 @@ import { createApp, toWebHandler, type EventHandler } from 'h3';
 
 import { getCmsRuntime, getPasswordAuthAdapter } from '../cms/runtime';
 import { getPublicCatalog } from '../delivery/delivery.service';
-import { getCatalog, saveCatalog } from './catalog.service';
+import { getCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProjectToken } from './project-token.service';
 import { createProject } from './project.service';
 import machineCatalogHandler from '../routes/api/machine/v1/catalogs/[locale].get';

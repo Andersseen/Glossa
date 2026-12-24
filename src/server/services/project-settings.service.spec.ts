@@ -5,7 +5,8 @@ import { InMemoryStorageAdapter } from '@forge-cms/storage';
 
 import { collections, type GlossaCmsRuntime } from '../cms/runtime';
 import { ProjectValidationError } from '../domain/project';
-import { listCatalogs, saveCatalog } from './catalog.service';
+import { listCatalogs } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import {
   getProjectDeletionImpact,
   previewSourceLocaleChange,

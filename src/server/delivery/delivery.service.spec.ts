@@ -7,8 +7,8 @@ import { collections, type GlossaCmsRuntime } from '../cms/runtime';
 import {
   CatalogLocaleNotConfiguredError,
   CatalogNotFoundError,
-  saveCatalog,
 } from '../services/catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import {
   createProject,
   ProjectNotFoundError,

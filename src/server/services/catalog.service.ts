@@ -9,6 +9,7 @@ import {
   DEFAULT_CATALOG_NAMESPACE,
   toCatalogRecord,
   validateCatalogContent,
+  type CatalogContent,
   type CatalogRecord,
 } from '../domain/catalog';
 import { resolveProject, type ProjectRef } from './project.service';
@@ -102,28 +103,11 @@ export async function getCatalog(
   return toCatalogRecord(record);
 }
 
-export async function saveCatalog(
-  cms: GlossaCmsRuntime,
-  projectRef: ProjectRef,
-  locale: string,
-  content: unknown,
-): Promise<CatalogRecord> {
-  const project = await resolveProject(cms, projectRef);
-  assertLocaleConfigured(project.locales, locale);
-
-  const existing = await findCatalog(cms, project.id, locale);
-  const record = await writeCatalog(cms, project.id, locale, content, existing);
-
-  return toCatalogRecord(record);
-}
-
 /**
- * Same write path as `saveCatalog`, with an HTTP-style optimistic-concurrency precondition
- * enforced first. A blind write to an *existing* catalog is refused — the caller must supply the
- * revision it last read (`ifMatch`) or explicitly assert absence (`ifNoneMatchAny`) — so a human
- * edit and a machine edit racing on the same locale can never silently clobber one another. Used
- * by the machine catalog API; human saves through the UI still go through `saveCatalog` above and
- * are intentionally not preconditioned (out of scope for this milestone).
+ * The only way a catalog is written — UI, machine API, MCP and import alike. The caller must supply
+ * the revision it last read (`ifMatch`); without one it may only create. The database itself decides,
+ * in the statement that writes, so of any number of simultaneous writers based on one revision
+ * exactly one succeeds and the rest get `CatalogRevisionConflictError` with the current revision.
  */
 export async function saveCatalogWithPrecondition(
   cms: GlossaCmsRuntime,
@@ -135,25 +119,46 @@ export async function saveCatalogWithPrecondition(
   const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
 
+  const change: CatalogChange = {
+    content: validateCatalogContent(content),
+    revision: generateRevision(),
+    updatedAt: new Date().toISOString(),
+  };
   const existing = await findCatalog(cms, project.id, locale);
 
-  if (existing) {
-    const currentRevision = readRevision(existing);
-
-    if (
-      precondition.ifNoneMatchAny ||
-      !precondition.ifMatch ||
-      precondition.ifMatch !== currentRevision
-    ) {
-      throw new CatalogRevisionConflictError(currentRevision);
+  if (!existing) {
+    if (precondition.ifMatch) {
+      throw new CatalogRevisionConflictError(null);
     }
-  } else if (precondition.ifMatch) {
-    throw new CatalogRevisionConflictError(null);
+
+    return createCatalog(cms, project.id, locale, change);
   }
 
-  const record = await writeCatalog(cms, project.id, locale, content, existing);
+  const currentRevision = readRevision(existing);
 
-  return toCatalogRecord(record);
+  if (
+    precondition.ifNoneMatchAny ||
+    !precondition.ifMatch ||
+    precondition.ifMatch !== currentRevision
+  ) {
+    throw new CatalogRevisionConflictError(currentRevision);
+  }
+
+  // Straight to the adapter: Forge's Local API has no conditional update. Nothing is skipped by it —
+  // this collection has no hooks or access rules, `content` was validated above and the project
+  // relation is not rewritten.
+  const result = await cms.adapters.database.updateIf(
+    CATALOGS_COLLECTION,
+    existing.id,
+    change,
+    { targetMatches: { revision: currentRevision } },
+  );
+
+  if (!result.applied) {
+    throw await revisionConflict(cms, project.id, locale);
+  }
+
+  return toCatalogRecord(result.record as unknown as CatalogDocument);
 }
 
 export async function deleteCatalog(
@@ -216,36 +221,11 @@ async function findCatalog(
   });
 }
 
-type CatalogWriteData = {
-  project: string;
-  locale: string;
-  namespace: string;
-  content: ReturnType<typeof validateCatalogContent>;
+type CatalogChange = {
+  content: CatalogContent;
   revision: string;
   updatedAt: string;
 };
-
-/** Centralizes revision generation so every write path — human UI or machine API — advances it. */
-async function writeCatalog(
-  cms: GlossaCmsRuntime,
-  projectId: string,
-  locale: string,
-  content: unknown,
-  existing: CatalogDocument | null,
-): Promise<CatalogDocument> {
-  const data: CatalogWriteData = {
-    project: projectId,
-    locale,
-    namespace: DEFAULT_CATALOG_NAMESPACE,
-    content: validateCatalogContent(content),
-    revision: generateRevision(),
-    updatedAt: new Date().toISOString(),
-  };
-
-  return existing
-    ? cms.update({ collection: CATALOGS_COLLECTION, id: existing.id, data })
-    : createOrUpdateCatalog(cms, projectId, locale, data);
-}
 
 function generateRevision(): string {
   return randomBase64Url(16);
@@ -255,35 +235,44 @@ function readRevision(record: CatalogDocument): string | null {
   return typeof record.revision === 'string' ? record.revision : null;
 }
 
-async function createOrUpdateCatalog(
+/** Creates only. Losing the race to another creation is a conflict, never an overwrite. */
+async function createCatalog(
   cms: GlossaCmsRuntime,
   projectId: string,
   locale: string,
-  data: CatalogWriteData,
-) {
+  change: CatalogChange,
+): Promise<CatalogRecord> {
   try {
-    return await cms.create({
+    const record = await cms.create({
       collection: CATALOGS_COLLECTION,
-      data,
+      data: {
+        project: projectId,
+        locale,
+        namespace: DEFAULT_CATALOG_NAMESPACE,
+        ...change,
+      },
     });
+    return toCatalogRecord(record);
   } catch (error) {
     if (
       error instanceof UniqueConstraintError &&
       error.collection === CATALOGS_COLLECTION
     ) {
-      const existing = await findCatalog(cms, projectId, locale);
-
-      if (!existing) {
-        throw new CatalogIdentityConflictError();
-      }
-
-      return cms.update({
-        collection: CATALOGS_COLLECTION,
-        id: existing.id,
-        data,
-      });
+      throw await revisionConflict(cms, projectId, locale);
     }
 
     throw error;
   }
+}
+
+/** Re-reads what is stored now; `null` when the catalog was deleted meanwhile. */
+async function revisionConflict(
+  cms: GlossaCmsRuntime,
+  projectId: string,
+  locale: string,
+): Promise<CatalogRevisionConflictError> {
+  const current = await findCatalog(cms, projectId, locale);
+  return new CatalogRevisionConflictError(
+    current ? readRevision(current) : null,
+  );
 }

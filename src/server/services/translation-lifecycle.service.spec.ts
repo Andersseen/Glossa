@@ -5,7 +5,8 @@ import { InMemoryStorageAdapter } from '@forge-cms/storage';
 
 import { collections, type GlossaCmsRuntime } from '../cms/runtime';
 import { InvalidTranslationKeyError } from '../domain/translation-path';
-import { getCatalog, saveCatalog } from './catalog.service';
+import { getCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProject } from './project.service';
 import {
   deleteProjectTranslationKey,

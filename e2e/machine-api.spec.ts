@@ -201,7 +201,10 @@ test('a stale machine write loses to a newer human edit, and the human edit surv
   // A human edits the catalog through the normal UI-facing API in the meantime.
   await page.request.put(`/api/projects/${slug}/catalogs/en`, {
     headers: sameOriginHeaders(),
-    data: { content: { common: { save: 'Human edit' } } },
+    data: {
+      content: { common: { save: 'Human edit' } },
+      expectedRevision: staleRevision,
+    },
   });
 
   const staleWrite = await page.request.put(`/api/machine/v1/catalogs/en`, {

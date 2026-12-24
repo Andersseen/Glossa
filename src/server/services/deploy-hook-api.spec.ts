@@ -28,7 +28,8 @@ import translationPatchHandler from '../routes/api/projects/[slug]/translations/
 import translationPostHandler from '../routes/api/projects/[slug]/translations/index.post';
 import translationRenameHandler from '../routes/api/projects/[slug]/translations/rename.post';
 import manifestHandler from '../routes/i18n/[project]/manifest.json.get';
-import { getCatalog, saveCatalog } from './catalog.service';
+import { getCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import {
   configureProjectDeployHook,
   getProjectDeployHookView,
