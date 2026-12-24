@@ -26,6 +26,8 @@ export type DeployHook = {
   lastSuccessAt: string | null;
   lastStatusCode: number | null;
   lastError: DeployHookFailure | null;
+  /** Newest change waiting for the quiet period; internal, never part of a view. */
+  pendingChange: string | null;
 };
 
 /** The only shape a deploy hook ever leaves the server in. */
@@ -196,6 +198,7 @@ export type DeployHookRecord = {
   lastSuccessAt?: unknown;
   lastStatusCode?: unknown;
   lastError?: unknown;
+  pendingChange?: unknown;
 };
 
 export function toDeployHook(record: DeployHookRecord): DeployHook {
@@ -212,6 +215,7 @@ export function toDeployHook(record: DeployHookRecord): DeployHook {
     lastStatusCode:
       typeof record.lastStatusCode === 'number' ? record.lastStatusCode : null,
     lastError: readFailure(record.lastError),
+    pendingChange: readString(record.pendingChange),
   };
 }
 

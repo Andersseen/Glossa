@@ -5,7 +5,7 @@ import { hasCommittedWrite } from '../domain/deploy-hook';
 import {
   DeployHookNotFoundError,
   isDeployHookServiceError,
-  triggerProjectDeployHook,
+  announceProjectChange,
 } from '../services/deploy-hook.service';
 import { getProjectBySlug } from '../services/project.service';
 import { runInBackground } from './background';
@@ -14,7 +14,8 @@ import { sendProjectError, type ProjectErrorBody } from './project-http';
 /**
  * Schedules the project's static-consumer deploy hook after one successful *logical* content
  * change — a route calls this once per operation, never per catalog written, so a rename across
- * three locales or a three-file import is one rebuild, not three. Runs in the background (see
+ * three locales or a three-file import is one rebuild, not three, and so is a burst of separate
+ * changes (see `announceProjectChange`). Runs in the background (see
  * `runInBackground`): the response never waits for Cloudflare, and a provider failure is recorded
  * as the hook's last-delivery status instead of failing the change that already succeeded.
  */
@@ -28,7 +29,7 @@ export function scheduleProjectDeployHook(
     (async () => {
       const ref =
         'id' in project ? project : await getProjectBySlug(cms, project.slug);
-      await triggerProjectDeployHook(cms, ref);
+      await announceProjectChange(cms, ref);
     })(),
   );
 }

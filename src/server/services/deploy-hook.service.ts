@@ -18,6 +18,12 @@ const DEPLOY_HOOKS_COLLECTION = 'deploy_hooks';
 /** External provider latency must never hang a Glossa request (or a `waitUntil` task) for long. */
 export const DEPLOY_HOOK_TIMEOUT_MS = 5_000;
 
+/**
+ * How long a project must go without another change before its site is rebuilt. It has to fit, with
+ * the delivery itself, in the 30 s Cloudflare allows background work after a response.
+ */
+export const DEPLOY_HOOK_QUIET_MS = 20_000;
+
 const CLEARED_DELIVERY_STATUS = {
   lastAttemptAt: null,
   lastSuccessAt: null,
@@ -53,7 +59,10 @@ export type DeployHookTestResult = {
 };
 
 export type DeployHookTriggerResult =
-  | { status: 'skipped'; reason: 'not_configured' | 'disabled' }
+  | {
+      status: 'skipped';
+      reason: 'not_configured' | 'disabled' | 'superseded';
+    }
   | ({ status: 'attempted'; attemptedAt: string } & DeployHookDeliveryResult);
 
 type ProjectRef = { id: string };
@@ -187,7 +196,43 @@ export async function testProjectDeployHook(
 }
 
 /**
- * The automatic path, run once per successful logical content change. No hook or a disabled hook is
+ * The automatic path, run once per successful logical content change. Changes close together become
+ * one build: each leaves its mark on the hook, waits, and only the one whose mark is still there
+ * announces them all. The mark lives in the database because every request may run on a different
+ * Cloudflare instance.
+ */
+export async function announceProjectChange(
+  cms: GlossaCmsRuntime,
+  project: ProjectRef,
+  options: DeployHookDeliveryOptions & { quietMs?: number } = {},
+): Promise<DeployHookTriggerResult> {
+  const hook = await findDeployHook(cms, project.id);
+
+  if (!hook) {
+    return { status: 'skipped', reason: 'not_configured' };
+  }
+
+  if (!hook.enabled) {
+    return { status: 'skipped', reason: 'disabled' };
+  }
+
+  const change = crypto.randomUUID();
+  await updateHook(cms, hook.id, { pendingChange: change });
+  await new Promise((resolve) =>
+    setTimeout(resolve, options.quietMs ?? DEPLOY_HOOK_QUIET_MS),
+  );
+
+  const latest = await findDeployHook(cms, project.id);
+
+  if (latest && latest.pendingChange !== change) {
+    return { status: 'skipped', reason: 'superseded' };
+  }
+
+  return triggerProjectDeployHook(cms, project, options);
+}
+
+/**
+ * Calls the hook now. No hook or a disabled hook is
  * a silent no-op; otherwise the outcome is recorded as last-delivery status. Never throws — a
  * provider (or bookkeeping) failure must not surface as a failure of the change that caused it.
  */

@@ -105,8 +105,20 @@ is also one build. The trigger runs in the route after the operation succeeds, n
 | Raw JSON catalog save (`PUT …/catalogs/:locale`)                    | 1      |
 | Catalog delete (`DELETE …/catalogs/:locale`)                        | 1      |
 | Machine API `PUT /api/machine/v1/catalogs/:locale`                  | 1      |
+| MCP `set_translations`, any number of keys and locales              | 1      |
 | MCP `set_translation` / `rename_translation` / `delete_translation` | 1 each |
 | Project settings: source locale or configured locales changed       | 1      |
+
+### Changes close together share one build
+
+Glossa waits for **20 seconds without another change** in the project before it calls the hook, so
+an agent saving ten keys one by one starts one build, not ten. Each change writes its id to the
+hook's `pendingChange` field, waits, and calls the hook only if its id is still there.
+
+- The wait runs in the background, inside the 30 seconds Cloudflare allows after a response. If
+  Cloudflare stops it early, that build does not start until the next change or a **Test hook**.
+- A project that keeps changing without a 20 second pause is rebuilt when the changes stop.
+- **Test hook** does not wait.
 
 **No build is triggered by:**
 

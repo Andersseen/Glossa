@@ -32,6 +32,7 @@ import { getCatalog } from './catalog.service';
 import { saveCatalog } from '../testing/save-catalog';
 import {
   configureProjectDeployHook,
+  DEPLOY_HOOK_QUIET_MS,
   getProjectDeployHookView,
 } from './deploy-hook.service';
 import { createProjectToken } from './project-token.service';
@@ -61,7 +62,10 @@ function waitUntilContext() {
 async function settle(): Promise<number> {
   const tasks = pending;
   pending = [];
-  await Promise.all(tasks);
+  let settled = false;
+  const all = Promise.all(tasks).then(() => (settled = true));
+  while (!settled) await vi.advanceTimersByTimeAsync(DEPLOY_HOOK_QUIET_MS);
+  await all;
   return tasks.length;
 }
 
@@ -224,6 +228,8 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  // Only timers: `settle()` skips the quiet period instead of really waiting for it.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   pending = [];
   hookFetch = vi.fn<typeof fetch>(
     async () => new Response(null, { status: 200 }),
@@ -232,6 +238,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -515,6 +522,62 @@ describe('deploy-hook secret never leaks', () => {
 });
 
 describe('automatic trigger — exactly one per successful logical operation', () => {
+  it('groups separate changes made close together into one delivery', async () => {
+    const { slug, project } = await setUpProject();
+    await seedCatalogs(slug);
+    const client = await connectMcp(await machineToken(project));
+
+    try {
+      for (const value of ['One', 'Two', 'Three', 'Four', 'Five']) {
+        const set = await client.callTool({
+          name: 'set_translation',
+          arguments: {
+            locale: 'en',
+            key: 'nav.home',
+            value,
+            expectedRevision: (await revisionsOf(slug))['en'],
+          },
+        });
+        expect(set.isError).toBeFalsy();
+      }
+
+      await expect(settle()).resolves.toBe(5);
+      expect(hookFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('set_translations → one delivery for many keys and locales, none if all are refused', async () => {
+    const { slug, project } = await setUpProject();
+    await seedCatalogs(slug);
+    const revisions = await revisionsOf(slug);
+    const client = await connectMcp(await machineToken(project));
+    const save = (expectedRevision: string | undefined) =>
+      client.callTool({
+        name: 'set_translations',
+        arguments: {
+          locales: {
+            en: { expectedRevision, values: { 'a.b': 'B', 'a.c': 'C' } },
+            es: { expectedRevision, values: { 'a.b': 'B', 'a.c': 'C' } },
+          },
+        },
+      });
+
+    try {
+      await save('stale');
+      await settle();
+      expect(hookFetch).not.toHaveBeenCalled();
+
+      // `en` holds, `es` is stale: something changed, so there is one build.
+      await save(revisions['en']);
+      await settle();
+      expect(hookFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('human edit of two locales in one save → one delivery', async () => {
     const { slug } = await setUpProject();
     await seedCatalogs(slug);
@@ -1065,7 +1128,10 @@ describe('automatic trigger — best effort', () => {
 
     expect(response.status).toBe(200);
     expect(pending).toHaveLength(0);
-    await vi.waitFor(() => expect(hookFetch).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(DEPLOY_HOOK_QUIET_MS);
+      expect(hookFetch).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

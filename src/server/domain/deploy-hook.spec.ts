@@ -141,6 +141,7 @@ describe('toDeployHookView', () => {
       lastSuccessAt: null,
       lastStatusCode: null,
       lastError: null,
+      pendingChange: null,
     };
 
     const view = toDeployHookView(hook);
