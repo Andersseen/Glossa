@@ -11,7 +11,8 @@ import {
   commitCatalogImport,
   previewCatalogImport,
 } from './catalog-import.service';
-import { getCatalog, saveCatalog } from './catalog.service';
+import { getCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProject } from './project.service';
 
 async function createTestRuntime(): Promise<GlossaCmsRuntime> {

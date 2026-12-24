@@ -4,7 +4,7 @@ import { ForgeCmsRuntime } from '@forge-cms/runtime';
 import { InMemoryStorageAdapter } from '@forge-cms/storage';
 
 import { collections, type GlossaCmsRuntime } from '../cms/runtime';
-import { saveCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProject } from './project.service';
 import { getTranslationAnalysis } from './translation-analysis.service';
 

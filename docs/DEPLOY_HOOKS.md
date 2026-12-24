@@ -93,7 +93,7 @@ not weaken this validation. Playwright intercepts the browser's `…/test` call,
 Glossa sends **one** POST per successful **logical** operation, not one per catalog written.
 Renaming a key across `es`/`en`/`uk` is three catalog writes but one build. Importing three files
 is also one build. The trigger runs in the route after the operation succeeds, never inside
-`saveCatalog`/`saveCatalogWithPrecondition`/`writeCatalog`.
+`saveCatalogWithPrecondition`.
 
 | Operation                                                           | Builds |
 | ------------------------------------------------------------------- | ------ |

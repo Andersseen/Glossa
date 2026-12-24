@@ -3,6 +3,7 @@ import { InMemoryDatabaseAdapter } from '@forge-cms/db';
 import { ForgeCmsRuntime } from '@forge-cms/runtime';
 import { InMemoryStorageAdapter } from '@forge-cms/storage';
 
+import { catalogsCollection } from '../cms/collections/catalogs';
 import { collections, type GlossaCmsRuntime } from '../cms/runtime';
 import { createProject } from './project.service';
 import {
@@ -12,9 +13,9 @@ import {
   deleteCatalog,
   getCatalog,
   listCatalogs,
-  saveCatalog,
   saveCatalogWithPrecondition,
 } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { ProjectNotFoundError } from './project.service';
 import { CatalogValidationError } from '../domain/catalog';
 
@@ -187,13 +188,30 @@ describe('catalog service', () => {
       locales: ['en'],
     });
 
-    await Promise.all([
+    const saves = await Promise.allSettled([
       saveCatalog(cms, 'volt-ui', 'en', { common: { save: 'Save' } }),
       saveCatalog(cms, 'volt-ui', 'en', { common: { save: 'Store' } }),
     ]);
 
+    // One creation wins and the other is told so, instead of quietly replacing it.
+    const accepted = saves.filter((save) => save.status === 'fulfilled');
+    expect(accepted).toHaveLength(1);
+    expect(saves.find((save) => save.status === 'rejected')?.reason).toEqual(
+      expect.objectContaining({
+        code: 'CATALOG_REVISION_CONFLICT',
+        currentRevision: accepted[0]!.value.revision,
+      }),
+    );
+
     const catalogs = await listCatalogs(cms, 'volt-ui');
     expect(catalogs).toHaveLength(1);
+    expect(catalogs[0]!.content).toEqual(accepted[0]!.value.content);
+  });
+
+  it('has nothing for the conditional update to skip: no hooks, no access rules', () => {
+    // `saveCatalogWithPrecondition` updates through the database adapter, below Forge's hooks.
+    expect(catalogsCollection).not.toHaveProperty('hooks');
+    expect(catalogsCollection).not.toHaveProperty('access');
   });
 
   it('preserves string values exactly, including MessageFormat 2 syntax', async () => {

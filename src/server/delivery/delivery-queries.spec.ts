@@ -4,7 +4,7 @@ import { getCmsRuntime } from '../cms/runtime';
 import { syncGlossaSchema } from '../cms/schema';
 import localeHandler from '../routes/i18n/[project]/[locale].json.get';
 import manifestHandler from '../routes/i18n/[project]/manifest.json.get';
-import { saveCatalog } from '../services/catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProject } from '../services/project.service';
 import {
   createLocalD1,

@@ -1,7 +1,7 @@
 import { createApp, toWebHandler, type EventHandler } from 'h3';
 
 import { getCmsRuntime } from '../cms/runtime';
-import { saveCatalog } from '../services/catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import {
   createProject,
   deleteProject,

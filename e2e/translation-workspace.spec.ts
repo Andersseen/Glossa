@@ -211,6 +211,38 @@ test('the raw JSON catalog remains available as the advanced editor', async ({
   ).toBeVisible();
 });
 
+test('the JSON editor refuses to overwrite a newer change and keeps what was typed', async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  const slug = await createProject(page, `editor-conflict-${Date.now()}`);
+  await putCatalog(page, slug, 'en', { nav: { home: 'Home' } });
+
+  await page.goto(`/projects/${slug}/catalogs/en`);
+  await waitForAngular(page);
+  const editor = page.getByLabel('Catalog JSON');
+  await expect(editor).toHaveValue(/Home/);
+
+  // Someone else saves while this editor is open.
+  await putCatalog(page, slug, 'en', { nav: { home: 'Theirs' } });
+
+  const mine = '{"nav":{"home":"Mine"}}';
+  await editor.fill(mine);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(page.getByRole('alert')).toContainText('nothing was saved');
+  await expect(editor).toHaveValue(mine);
+
+  await page.getByRole('button', { name: 'Load latest version' }).click();
+  await expect(editor).toHaveValue(/Theirs/);
+  await expect(page.getByLabel('Your unsaved version')).toHaveValue(mine);
+
+  await editor.fill(mine);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Your unsaved version')).toHaveCount(0);
+});
+
 test('an admin renames a key across every locale without opening JSON', async ({
   page,
 }) => {
@@ -370,10 +402,15 @@ async function putCatalog(
   locale: string,
   content: unknown,
 ): Promise<void> {
-  const response = await page.request.put(
-    `/api/projects/${slug}/catalogs/${locale}`,
-    { headers: sameOriginHeaders(), data: { content } },
-  );
+  const url = `/api/projects/${slug}/catalogs/${locale}`;
+  const stored = await page.request.get(url);
+  const expectedRevision = stored.ok()
+    ? (await stored.json()).catalog.revision
+    : undefined;
+  const response = await page.request.put(url, {
+    headers: sameOriginHeaders(),
+    data: { content, expectedRevision },
+  });
   expect(response.ok()).toBe(true);
 }
 

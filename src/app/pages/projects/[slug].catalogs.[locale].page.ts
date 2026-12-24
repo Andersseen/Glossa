@@ -41,6 +41,7 @@ type Catalog = {
   locale: string;
   namespace: string;
   content: Record<string, unknown>;
+  revision: string;
 };
 
 @Component({
@@ -133,6 +134,51 @@ type Catalog = {
                 <ui-error id="catalog-editor-error">{{ saveError() }}</ui-error>
               }
             </ui-form-field>
+
+            @if (conflict()) {
+              <div
+                role="alert"
+                class="border-destructive/40 grid gap-3 rounded-md border p-4 text-sm"
+              >
+                <p>
+                  Someone else changed this catalog after you opened it, so
+                  nothing was saved. Load the latest version to continue; your
+                  text stays below it to copy from.
+                </p>
+                <div>
+                  <ui-button
+                    type="button"
+                    variant="outline"
+                    [disabled]="reloading()"
+                    (click)="loadLatest()"
+                  >
+                    {{ reloading() ? 'Loading...' : 'Load latest version' }}
+                  </ui-button>
+                </div>
+              </div>
+            }
+
+            @if (keptDraft() !== null) {
+              <ui-form-field>
+                <ui-label htmlFor="kept-draft">Your unsaved version</ui-label>
+                <ui-textarea
+                  id="kept-draft"
+                  [value]="keptDraft() ?? ''"
+                  [readonly]="true"
+                  [rows]="10"
+                  spellcheck="false"
+                />
+                <div>
+                  <ui-button
+                    type="button"
+                    variant="outline"
+                    (click)="keptDraft.set(null)"
+                  >
+                    Discard my version
+                  </ui-button>
+                </div>
+              </ui-form-field>
+            }
 
             <div class="flex flex-wrap items-center justify-between gap-3">
               <p class="text-muted-foreground text-sm" aria-live="polite">
@@ -237,6 +283,13 @@ export default class CatalogEditorPage {
   protected readonly catalogExists = signal(false);
   protected readonly editorText = signal('{}');
 
+  /** Revision the editor's text is based on; `null` while the catalog does not exist. */
+  private readonly revision = signal<string | null>(null);
+  protected readonly conflict = signal(false);
+  protected readonly reloading = signal(false);
+  /** What the user had written when they loaded the latest version over it. */
+  protected readonly keptDraft = signal<string | null>(null);
+
   protected readonly saving = signal(false);
   protected readonly saveError = signal('');
   protected readonly justSaved = signal(false);
@@ -284,20 +337,44 @@ export default class CatalogEditorPage {
       const response = await firstValueFrom(
         this.http.put<{ catalog: Catalog }>(
           `/api/projects/${encodeURIComponent(this.slug)}/catalogs/${encodeURIComponent(this.locale)}`,
-          { content },
+          { content, expectedRevision: this.revision() },
         ),
       );
 
-      this.editorText.set(JSON.stringify(response.catalog.content, null, 2));
-      this.catalogExists.set(true);
+      this.showCatalog(response.catalog);
+      this.conflict.set(false);
+      this.keptDraft.set(null);
       this.justSaved.set(true);
       setTimeout(() => this.justSaved.set(false), 2000);
     } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 412) {
+        this.conflict.set(true);
+        return;
+      }
+
       this.saveError.set(
         readCatalogError(error, 'Catalog could not be saved.'),
       );
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  protected async loadLatest(): Promise<void> {
+    this.saveError.set('');
+    this.reloading.set(true);
+    const draft = this.editorText();
+
+    try {
+      await this.loadCatalog();
+      this.keptDraft.set(draft);
+      this.conflict.set(false);
+    } catch (error) {
+      this.saveError.set(
+        readCatalogError(error, 'The latest version could not be loaded.'),
+      );
+    } finally {
+      this.reloading.set(false);
     }
   }
 
@@ -342,29 +419,38 @@ export default class CatalogEditorPage {
       );
       this.project.set(projectResponse.project);
 
-      try {
-        const catalogResponse = await firstValueFrom(
-          this.http.get<{ catalog: Catalog }>(
-            `/api/projects/${encodeURIComponent(this.slug)}/catalogs/${encodeURIComponent(this.locale)}`,
-          ),
-        );
-        this.catalogExists.set(true);
-        this.editorText.set(
-          JSON.stringify(catalogResponse.catalog.content, null, 2),
-        );
-      } catch (error) {
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          this.catalogExists.set(false);
-          this.editorText.set('{}');
-        } else {
-          throw error;
-        }
-      }
+      await this.loadCatalog();
     } catch {
       this.loadError.set('Project could not be loaded.');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Shows what is stored now; a catalog that does not exist yet is an empty one. */
+  private async loadCatalog(): Promise<void> {
+    try {
+      const { catalog } = await firstValueFrom(
+        this.http.get<{ catalog: Catalog }>(
+          `/api/projects/${encodeURIComponent(this.slug)}/catalogs/${encodeURIComponent(this.locale)}`,
+        ),
+      );
+      this.showCatalog(catalog);
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse && error.status === 404)) {
+        throw error;
+      }
+
+      this.revision.set(null);
+      this.catalogExists.set(false);
+      this.editorText.set('{}');
+    }
+  }
+
+  private showCatalog(catalog: Catalog): void {
+    this.revision.set(catalog.revision);
+    this.catalogExists.set(true);
+    this.editorText.set(JSON.stringify(catalog.content, null, 2));
   }
 }
 

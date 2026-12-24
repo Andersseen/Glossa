@@ -14,7 +14,8 @@ import {
 import { getPublicCatalog } from '../delivery/delivery.service';
 import type { Project } from '../domain/project';
 import { commitCatalogImport } from '../services/catalog-import.service';
-import { getCatalog, saveCatalog } from '../services/catalog.service';
+import { getCatalog } from '../services/catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import {
   createProjectToken,
   revokeProjectToken,

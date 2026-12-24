@@ -1,7 +1,7 @@
 import { createApp, toWebHandler, type EventHandler } from 'h3';
 
 import { getCmsRuntime, getPasswordAuthAdapter } from '../cms/runtime';
-import { saveCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProjectToken } from './project-token.service';
 import { createProject } from './project.service';
 import analysisHandler from '../routes/api/projects/[slug]/translations/analysis.get';

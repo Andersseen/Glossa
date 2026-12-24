@@ -18,7 +18,7 @@ import analysisHandler from '../routes/api/projects/[slug]/translations/analysis
 import workspaceHandler from '../routes/api/projects/[slug]/translations/index.get';
 import localeHandler from '../routes/i18n/[project]/[locale].json.get';
 import manifestHandler from '../routes/i18n/[project]/manifest.json.get';
-import { saveCatalog } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProjectToken } from './project-token.service';
 import {
   createProject,

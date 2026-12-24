@@ -10,7 +10,8 @@ import {
 } from '../cms/runtime';
 import { DEFAULT_CATALOG_NAMESPACE } from '../domain/catalog';
 import { ProjectValidationError } from '../domain/project';
-import { getCatalog, listCatalogs, saveCatalog } from './catalog.service';
+import { getCatalog, listCatalogs } from './catalog.service';
+import { saveCatalog } from '../testing/save-catalog';
 import { createProjectToken } from './project-token.service';
 import {
   createProject,
