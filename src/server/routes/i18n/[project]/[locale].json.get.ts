@@ -5,13 +5,13 @@ import {
   DeliveryDisabledError,
 } from '../../../delivery/delivery.service';
 import {
-  DELIVERY_CACHE_HEADERS,
+  DELIVERY_REVALIDATE_HEADERS,
   getDeliveryLocale,
   getDeliveryProjectSlug,
+  matchesIfNoneMatch,
   sendDeliveryNotFound,
 } from '../../../delivery/delivery-http';
 import { getRuntimeForEvent } from '../../../http/project-http';
-import { parseEntityTag } from '../../../http/machine-http';
 import {
   CatalogLocaleNotConfiguredError,
   CatalogNotFoundError,
@@ -41,7 +41,7 @@ async function buildResponse(event: H3Event): Promise<Response> {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        ...DELIVERY_CACHE_HEADERS,
+        ...DELIVERY_REVALIDATE_HEADERS,
         ETag: `"${catalog.revision}"`,
       },
     });
@@ -62,15 +62,14 @@ async function buildResponse(event: H3Event): Promise<Response> {
 /** Honors `If-None-Match` against the response's own `ETag`, after availability checks passed. */
 function applyConditionalGet(event: H3Event, response: Response): Response {
   const etag = response.headers.get('ETag');
-  const ifNoneMatch = parseEntityTag(getHeader(event, 'if-none-match'));
 
-  if (!etag || !ifNoneMatch || parseEntityTag(etag) !== ifNoneMatch) {
+  if (!etag || !matchesIfNoneMatch(getHeader(event, 'if-none-match'), etag)) {
     return response;
   }
 
   const notModified = new Response(null, {
     status: 304,
-    headers: DELIVERY_CACHE_HEADERS,
+    headers: DELIVERY_REVALIDATE_HEADERS,
   });
   notModified.headers.set('ETag', etag);
   notModified.headers.set(

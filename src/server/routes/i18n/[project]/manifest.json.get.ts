@@ -5,7 +5,7 @@ import {
   DeliveryDisabledError,
 } from '../../../delivery/delivery.service';
 import {
-  DELIVERY_CACHE_HEADERS,
+  DELIVERY_REVALIDATE_HEADERS,
   getDeliveryProjectSlug,
   sendDeliveryNotFound,
 } from '../../../delivery/delivery-http';
@@ -14,7 +14,7 @@ import { ProjectNotFoundError } from '../../../services/project.service';
 
 /**
  * Public, unauthenticated manifest for a project's runtime-delivered catalogs — see
- * `docs/PUBLIC_DELIVERY.md` for the full contract. Never cached server-side or by shared caches:
+ * `docs/PUBLIC_DELIVERY.md` for the full contract. Never cached server-side:
  * every request re-checks the project's current `publicDelivery` state.
  */
 export default eventHandler(async (event) => {
@@ -38,7 +38,7 @@ async function buildResponse(
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        ...DELIVERY_CACHE_HEADERS,
+        ...DELIVERY_REVALIDATE_HEADERS,
       },
     });
   } catch (error) {
