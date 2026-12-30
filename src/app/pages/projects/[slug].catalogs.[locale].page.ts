@@ -17,7 +17,7 @@ import { firstValueFrom } from 'rxjs';
 import { injectApiErrors } from '../../i18n/api-error';
 import { i18n } from '../../i18n/i18n';
 import { usePageTitle } from '../../layout/page-title';
-import { AuthClient } from '../../auth/auth-client';
+import { AuthClient, type AuthUser } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import {
   confirmLeavingUnsaved,
@@ -356,7 +356,16 @@ export default class CatalogEditorPage {
   }
 
   private async loadAuthAndCatalog(): Promise<void> {
-    const user = await this.auth.loadCurrentUser();
+    let user: AuthUser | null;
+
+    try {
+      user = await this.auth.loadCurrentUser();
+    } catch {
+      // No answer is not "no session": say it, rather than loading forever or asking to sign in.
+      this.loadError.set(this.t('project.loadError'));
+      this.loading.set(false);
+      return;
+    }
 
     if (!user) {
       await this.router.navigate(['/signin'], {

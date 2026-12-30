@@ -16,7 +16,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { i18n } from '../../i18n/i18n';
 import { usePageTitle } from '../../layout/page-title';
-import { AuthClient } from '../../auth/auth-client';
+import { AuthClient, type AuthUser } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import { confirmLeavingUnsaved } from '../../layout/unsaved-changes';
 import { PageHeader } from '../../layout/page-header';
@@ -419,7 +419,16 @@ export default class ProjectDetailPage {
   }
 
   private async load(): Promise<void> {
-    const user = await this.auth.loadCurrentUser();
+    let user: AuthUser | null;
+
+    try {
+      user = await this.auth.loadCurrentUser();
+    } catch {
+      // No answer is not "no session": say it, rather than loading forever or asking to sign in.
+      this.error.set(this.t('project.loadError'));
+      this.loading.set(false);
+      return;
+    }
 
     if (!user) {
       await this.router.navigate(['/signin'], {

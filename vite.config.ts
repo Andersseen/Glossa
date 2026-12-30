@@ -84,6 +84,16 @@ export default defineConfig(({ command }) => {
         },
       }),
       tailwindcss(),
+      {
+        // Node closes idle connections after 5 s, and a request sent at that very moment fails with
+        // ECONNRESET. A browser or a test that pauses longer than that keeps its connection.
+        name: 'glossa:keep-dev-connections',
+        configureServer: ({ httpServer }) => {
+          if (httpServer && 'keepAliveTimeout' in httpServer) {
+            httpServer.keepAliveTimeout = 120_000;
+          }
+        },
+      },
     ],
   };
 });
