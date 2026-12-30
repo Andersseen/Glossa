@@ -9,7 +9,7 @@ import {
 } from '../../../../../http/catalog-http';
 import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
-import { scheduleProjectDeployHook } from '../../../../../http/deploy-hook-http';
+import { afterContentChange } from '../../../../../http/content-change';
 
 export default eventHandler(async (event) => {
   try {
@@ -23,7 +23,7 @@ export default eventHandler(async (event) => {
       personAuthor(user),
     );
 
-    scheduleProjectDeployHook(event, cms, { slug });
+    afterContentChange(event, cms, { slug });
 
     return { catalog };
   } catch (error) {

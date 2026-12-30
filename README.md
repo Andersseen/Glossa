@@ -98,7 +98,7 @@ deliberately does not cover.
 **Translations → History** lists every change to the project's catalogs, newest first: who made it (a
 person or an access token), when, and each text before and after. Every way of writing is covered,
 because they all go through one function: the editors, import, rename and delete, the machine API and
-MCP. Only the changed texts are stored, and the history is deleted with its project.
+MCP. Only the changed texts are stored, for one year, and the history is deleted with its project.
 
 The list shows the first five texts of each change; **Show all** loads the rest.
 

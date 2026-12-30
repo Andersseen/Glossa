@@ -4,7 +4,7 @@ import { requireWriteUser } from '../../../../../http/auth-http';
 import { getProjectSlug } from '../../../../../http/catalog-http';
 import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
-import { scheduleDeployHookAfterWrites } from '../../../../../http/deploy-hook-http';
+import { afterCatalogWrites } from '../../../../../http/content-change';
 import {
   sendTranslationLifecycleError,
   setTranslationLifecycleStatus,
@@ -30,7 +30,7 @@ export default eventHandler(async (event) => {
     );
 
     // Project-wide across every catalog, but one logical operation → one rebuild.
-    scheduleDeployHookAfterWrites(event, cms, slug, response.results);
+    afterCatalogWrites(event, cms, slug, response.results);
 
     return setTranslationLifecycleStatus(event, response);
   } catch (error) {

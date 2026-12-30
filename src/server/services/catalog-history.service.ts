@@ -16,6 +16,9 @@ const CHANGES_COLLECTION = 'catalog_changes';
 const PAGE_SIZE = 20;
 /** An import can change thousands of texts; the first few say what the change was. */
 const LISTED_TEXTS = 5;
+const KEPT_MS = 365 * 24 * 60 * 60 * 1000;
+/** Few, so that clearing old history never weighs on the change that sets it off. */
+const EXPIRED_ROWS_PER_CLEANUP = 20;
 
 type ChangeDocument = CollectionDocument<typeof catalogChangesCollection>;
 
@@ -77,6 +80,35 @@ export function historyOperations(write: {
       changes: entry,
     },
   }));
+}
+
+/**
+ * Clears a project's changes older than a year, some at a time. Runs after each change to the
+ * project, which is when its history grows, so it always catches up.
+ */
+export async function deleteExpiredChanges(
+  cms: GlossaCmsRuntime,
+  projectId: string,
+): Promise<void> {
+  const { database } = cms.adapters;
+  const rows = await database.findMany({
+    collection: CHANGES_COLLECTION,
+    where: {
+      project: projectId,
+      changedAt: { lt: new Date(Date.now() - KEPT_MS).toISOString() },
+    },
+    limit: EXPIRED_ROWS_PER_CLEANUP,
+  });
+
+  if (rows.length === 0) return;
+
+  await database.atomicWrite(
+    rows.map((row) => ({
+      type: 'delete',
+      collection: CHANGES_COLLECTION,
+      id: String(row['id']),
+    })),
+  );
 }
 
 /** Newest first, with a sample of each change: `readCatalogChange` gives the rest. */

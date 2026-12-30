@@ -35,7 +35,8 @@ Etyma's site reads `/i18n/etyma-www`;
 
 - Changes made before 2026-12-30 carry no date in the deploy hook, so **Unpublished changes** starts
   counting from the first change after that release.
-- History starts with the release that added it and is never trimmed.
+- History starts with the release that added it (2026-12-24) and keeps one year: each change clears up
+  to 20 older ones of its project.
 - One language holds up to 1.9 MB, because D1 stores at most 2 MB in a row; more is refused with
   `CATALOG_TOO_LARGE`. A change whose texts, before and after, exceed that is recorded as several
   history entries, each restored on its own.

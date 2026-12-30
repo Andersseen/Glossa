@@ -5,7 +5,7 @@ import { sendCatalogImportError } from '../../../../../http/catalog-import-http'
 import { getProjectSlug } from '../../../../../http/catalog-http';
 import { personAuthor } from '../../../../../http/change-author';
 import { getRuntimeForEvent } from '../../../../../http/project-http';
-import { scheduleDeployHookAfterWrites } from '../../../../../http/deploy-hook-http';
+import { afterCatalogWrites } from '../../../../../http/content-change';
 import { commitCatalogImport } from '../../../../../services/catalog-import.service';
 
 /**
@@ -28,7 +28,7 @@ export default eventHandler(async (event) => {
     );
 
     // The whole batch is one logical import → one rebuild (preview never reaches here).
-    scheduleDeployHookAfterWrites(event, cms, slug, result.results);
+    afterCatalogWrites(event, cms, slug, result.results);
 
     if (!result.imported) {
       setResponseStatus(event, 422);
