@@ -32,8 +32,10 @@ Consumers in production: Volt UI and Volt UI Recipes read `/i18n/volt-ui` while 
 
 ## Known limits
 
-- History starts with the release that added it and is never trimmed. Replacing a whole catalog of
-  about 1 MB stores both versions in one entry, which can reach D1's 2 MB limit for a row.
+- History starts with the release that added it and is never trimmed.
+- One language holds up to 1.9 MB, because D1 stores at most 2 MB in a row; more is refused with
+  `CATALOG_TOO_LARGE`. A change whose texts, before and after, exceed that is recorded as several
+  history entries, each restored on its own.
 - Writing several locales at once is one write per locale. All revisions are checked first, and the
   answer says which locales were saved if another writer still gets in between.
 - Deleting a project is a sequence of writes, not a transaction; running it again finishes it.

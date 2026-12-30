@@ -409,7 +409,9 @@
     "before": "Antes",
     "after": "Después",
     "none": "No existía",
-    "more": ".input {$count :number}\n.match $count\none {{Y {$count} texto más}}\n* {{Y {$count} textos más}}",
+    "showAll": "Mostrar los {$count :number} textos",
+    "showFewer": "Mostrar menos textos",
+    "showAllError": "No se pudieron cargar todos los textos de este cambio.",
     "restore": "Restaurar los textos anteriores",
     "restoring": "Restaurando...",
     "restored": "Textos anteriores restaurados en {$locale}.",
@@ -419,6 +421,7 @@
     "notStored": "Eliminado"
   },
   "serverErrors": {
+    "CATALOG_TOO_LARGE": "El texto es demasiado grande para guardarlo.",
     "CATALOG_VALIDATION_FAILED": "El contenido del catálogo no es válido.",
     "CATALOG_NOT_FOUND": "No se encontró el catálogo.",
     "CATALOG_LOCALE_NOT_CONFIGURED": "Ese idioma no está configurado en este proyecto.",

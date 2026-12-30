@@ -6,6 +6,7 @@ import type { GlossaCmsRuntime } from '../cms/runtime';
 import type { CatalogContent } from '../domain/catalog';
 import {
   diffCatalogs,
+  splitIntoEntries,
   type ChangeAuthor,
   type TextChange,
 } from '../domain/catalog-change';
@@ -13,6 +14,8 @@ import { resolveProject, type ProjectRef } from './project.service';
 
 const CHANGES_COLLECTION = 'catalog_changes';
 const PAGE_SIZE = 20;
+/** An import can change thousands of texts; the first few say what the change was. */
+const LISTED_TEXTS = 5;
 
 type ChangeDocument = CollectionDocument<typeof catalogChangesCollection>;
 
@@ -23,7 +26,9 @@ export type CatalogChangeRecord = {
   changedAt: string;
   previousRevision: string | null;
   revision: string | null;
+  /** In a list only the first few; `total` says how many there are. */
   changes: TextChange[];
+  total: number;
 };
 
 export type CatalogHistoryPage = {
@@ -41,8 +46,9 @@ export class CatalogChangeNotFoundError extends Error {
 }
 
 /**
- * The history entry of a catalog write, to run in the same `atomicWrite` batch as the write itself:
- * a text is never saved without its history, nor the other way round. Empty when no text changed.
+ * The history of a catalog write, to run in the same `atomicWrite` batch as the write itself: a text
+ * is never saved without its history, nor the other way round. Empty when no text changed, and more
+ * than one entry only when the change does not fit in a database row.
  */
 export function historyOperations(write: {
   projectId: string;
@@ -57,27 +63,23 @@ export function historyOperations(write: {
     write.after?.content ?? {},
   );
 
-  if (changes.length === 0) return [];
-
-  return [
-    {
-      type: 'create',
-      collection: CHANGES_COLLECTION,
-      data: {
-        project: write.projectId,
-        locale: write.locale,
-        authorName: write.author?.name ?? '',
-        authorType: write.author?.type ?? '',
-        changedAt: write.changedAt,
-        previousRevision: write.before?.revision ?? '',
-        revision: write.after?.revision ?? '',
-        changes,
-      },
+  return splitIntoEntries(changes).map((entry) => ({
+    type: 'create',
+    collection: CHANGES_COLLECTION,
+    data: {
+      project: write.projectId,
+      locale: write.locale,
+      authorName: write.author?.name ?? '',
+      authorType: write.author?.type ?? '',
+      changedAt: write.changedAt,
+      previousRevision: write.before?.revision ?? '',
+      revision: write.after?.revision ?? '',
+      changes: entry,
     },
-  ];
+  }));
 }
 
-/** Newest first. */
+/** Newest first, with a sample of each change: `readCatalogChange` gives the rest. */
 export async function listCatalogChanges(
   cms: GlossaCmsRuntime,
   projectRef: ProjectRef,
@@ -94,10 +96,23 @@ export async function listCatalogChanges(
   });
 
   return {
-    entries: found.docs.map(toChangeRecord),
+    entries: found.docs.map((record) => {
+      const entry = toChangeRecord(record);
+      return { ...entry, changes: entry.changes.slice(0, LISTED_TEXTS) };
+    }),
     page,
     hasMore: found.totalDocs > page * PAGE_SIZE,
   };
+}
+
+/** One change of a project's history, with all its texts. */
+export async function readCatalogChange(
+  cms: GlossaCmsRuntime,
+  projectRef: ProjectRef,
+  changeId: string,
+): Promise<CatalogChangeRecord> {
+  const project = await resolveProject(cms, projectRef);
+  return getCatalogChange(cms, project.id, changeId);
 }
 
 /** Looks inside one project only: an id from another project is simply not found. */
@@ -132,5 +147,6 @@ function toChangeRecord(record: ChangeDocument): CatalogChangeRecord {
     previousRevision: record.previousRevision || null,
     revision: record.revision || null,
     changes: record.changes,
+    total: record.changes.length,
   };
 }

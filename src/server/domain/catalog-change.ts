@@ -1,4 +1,8 @@
-import type { CatalogContent } from './catalog';
+import {
+  CatalogTooLargeError,
+  storedBytes,
+  type CatalogContent,
+} from './catalog';
 import {
   deleteTranslationValue,
   setTranslationValue,
@@ -33,6 +37,38 @@ export function diffCatalogs(
   }
 
   return changes;
+}
+
+/** Leaves room in a 2,000,000 byte D1 row for the other columns of a history entry. */
+const MAX_ENTRY_BYTES = 1_950_000;
+
+/**
+ * Shares out the changes of one write among as many history entries as it takes for each to fit in a
+ * database row. Almost always one: only rewriting about 1 MB of texts at once needs more.
+ */
+export function splitIntoEntries(changes: TextChange[]): TextChange[][] {
+  const entries: TextChange[][] = [];
+  let free = 0;
+
+  for (const change of changes) {
+    const size = storedBytes(change) + 1;
+
+    if (size > MAX_ENTRY_BYTES) {
+      throw new CatalogTooLargeError(
+        `The text at "${change.path.join('.')}" is too large to be saved with its history.`,
+      );
+    }
+
+    if (size > free) {
+      entries.push([]);
+      free = MAX_ENTRY_BYTES;
+    }
+
+    entries.at(-1)?.push(change);
+    free -= size;
+  }
+
+  return entries;
 }
 
 /**

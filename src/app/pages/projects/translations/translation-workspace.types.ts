@@ -126,7 +126,9 @@ export type CatalogChange = {
   changedAt: string;
   previousRevision: string | null;
   revision: string | null;
+  /** The first few of `total`; one change requested on its own brings them all. */
   changes: { path: string[]; before: string | null; after: string | null }[];
+  total: number;
 };
 
 export type CatalogHistoryResponse = {

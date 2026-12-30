@@ -409,7 +409,9 @@
     "before": "Було",
     "after": "Стало",
     "none": "Не існувало",
-    "more": ".input {$count :number}\n.match $count\none {{І ще {$count} текст}}\nfew {{І ще {$count} тексти}}\n* {{І ще {$count} текстів}}",
+    "showAll": "Показати всі тексти ({$count :number})",
+    "showFewer": "Показати менше текстів",
+    "showAllError": "Не вдалося завантажити всі тексти цієї зміни.",
     "restore": "Відновити попередні тексти",
     "restoring": "Відновлення...",
     "restored": "Попередні тексти відновлено: {$locale}.",
@@ -419,6 +421,7 @@
     "notStored": "Видалено"
   },
   "serverErrors": {
+    "CATALOG_TOO_LARGE": "Текст завеликий, щоб його зберегти.",
     "CATALOG_VALIDATION_FAILED": "Вміст каталогу неправильний.",
     "CATALOG_NOT_FOUND": "Каталог не знайдено.",
     "CATALOG_LOCALE_NOT_CONFIGURED": "Цю мову не налаштовано для проєкту.",
