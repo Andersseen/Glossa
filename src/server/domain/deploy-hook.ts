@@ -26,7 +26,7 @@ export type DeployHook = {
   lastSuccessAt: string | null;
   lastStatusCode: number | null;
   lastError: DeployHookFailure | null;
-  /** Newest change waiting for the quiet period; internal, never part of a view. */
+  /** Newest change (see `markChange`); internal, a view only says whether it is unpublished. */
   pendingChange: string | null;
 };
 
@@ -44,6 +44,8 @@ export type DeployHookView =
       lastSuccessAt: string | null;
       lastStatusCode: number | null;
       lastError: DeployHookFailure | null;
+      /** The content changed and no build has been started since. */
+      unpublishedChanges: boolean;
     };
 
 export type DeployHookDeliveryResult =
@@ -183,7 +185,27 @@ export function toDeployHookView(hook: DeployHook | null): DeployHookView {
     lastSuccessAt: hook.lastSuccessAt,
     lastStatusCode: hook.lastStatusCode,
     lastError: hook.lastError,
+    unpublishedChanges: hasUnpublishedChanges(hook),
   };
+}
+
+/** A new mark for `pendingChange`: when it happened, plus an id so no two are equal. */
+export function markChange(now: Date): string {
+  return `${now.toISOString()}/${crypto.randomUUID()}`;
+}
+
+/**
+ * Whether the content changed after the last successful call to the hook began. Comparing moments,
+ * instead of erasing the mark on delivery, cannot lose a change saved while the hook is being
+ * called. Marks from before they carried a date say nothing, so they do not count.
+ */
+export function hasUnpublishedChanges(
+  hook: Pick<DeployHook, 'pendingChange' | 'lastSuccessAt'>,
+): boolean {
+  const [changedAt, id] = hook.pendingChange?.split('/') ?? [];
+  if (!changedAt || !id) return false;
+
+  return !hook.lastSuccessAt || changedAt >= hook.lastSuccessAt;
 }
 
 export type DeployHookRecord = {

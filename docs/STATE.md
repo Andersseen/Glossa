@@ -3,7 +3,7 @@
 What is running today, what is still open, and the limits worth knowing. How each part works lives
 in the document that owns it; this file does not repeat it.
 
-Last reviewed: 2026-12-24.
+Last reviewed: 2026-12-30.
 
 ## Running
 
@@ -19,7 +19,8 @@ in `wrangler.jsonc`. It uses ForgeCMS 0.13.3 and Etyma 1.0.0 from npm. Every pus
 | `/i18n/*`: cacheable, always revalidated with an `ETag`     | [PUBLIC_DELIVERY](PUBLIC_DELIVERY.md) |
 | Rebuilding static sites after a change                      | [DEPLOY_HOOKS](DEPLOY_HOOKS.md)       |
 
-Consumers in production: Volt UI and Volt UI Recipes read `/i18n/volt-ui` while serving pages;
+Consumers in production: Volt UI and Volt UI Recipes read `/i18n/volt-ui` while serving pages, and
+Etyma's site reads `/i18n/etyma-www`;
 `my-blog` reads `/i18n/my-blog` while building.
 
 ## Open
@@ -32,6 +33,8 @@ Consumers in production: Volt UI and Volt UI Recipes read `/i18n/volt-ui` while 
 
 ## Known limits
 
+- Changes made before 2026-12-30 carry no date in the deploy hook, so **Unpublished changes** starts
+  counting from the first change after that release.
 - History starts with the release that added it and is never trimmed.
 - One language holds up to 1.9 MB, because D1 stores at most 2 MB in a row; more is refused with
   `CATALOG_TOO_LARGE`. A change whose texts, before and after, exceed that is recorded as several

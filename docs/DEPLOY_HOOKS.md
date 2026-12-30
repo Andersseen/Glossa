@@ -112,13 +112,23 @@ is also one build. The trigger runs in the route after the operation succeeds, n
 ### Changes close together share one build
 
 Glossa waits for **20 seconds without another change** in the project before it calls the hook, so
-an agent saving ten keys one by one starts one build, not ten. Each change writes its id to the
-hook's `pendingChange` field, waits, and calls the hook only if its id is still there.
+an agent saving ten keys one by one starts one build, not ten. Each change writes its date and id to
+the hook's `pendingChange` field, waits, and calls the hook only if they are still there and nobody
+started the build by hand meanwhile.
 
 - The wait runs in the background, inside the 30 seconds Cloudflare allows after a response. If
-  Cloudflare stops it early, that build does not start until the next change or a **Test hook**.
+  Cloudflare stops it early, that build does not start until the next change, **Build now** or
+  **Test hook**.
 - A project that keeps changing without a 20 second pause is rebuilt when the changes stop.
 - **Test hook** does not wait.
+
+### Unpublished changes
+
+The Delivery tab says **There are unpublished changes**, with a **Build now** button, when the newest
+change is more recent than the last successful call (`unpublishedChanges` in the hook's API answer).
+So it stays after a failed call, a wait Cloudflare cut short, or a change made while the hook was
+disabled. It means that Glossa has not asked for a build since; whether the build itself worked is
+only known in Cloudflare.
 
 **No build is triggered by:**
 
@@ -137,7 +147,8 @@ If a write fails part-way after a clean preflight (a rare race; see the lifecycl
 docs), some catalogs did change. The operation still triggers one build, because published
 content is different now.
 
-A disabled hook, or a project without a hook, is a silent no-op.
+A project without a hook is a silent no-op. A disabled hook is not called, but the change counts as
+unpublished.
 
 ## Delivery semantics
 

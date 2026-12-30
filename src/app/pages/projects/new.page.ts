@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { injectApiErrors } from '../../i18n/api-error';
 import { i18n } from '../../i18n/i18n';
+import { usePageTitle } from '../../layout/page-title';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import { PageHeader } from '../../layout/page-header';
@@ -263,6 +264,8 @@ export default class ProjectNewPage {
   );
 
   constructor() {
+    usePageTitle(() => this.t('projects.new'));
+
     // Not while rendering on the server: that request does not carry the session.
     afterNextRender(() => void this.auth.loadCurrentUser());
   }

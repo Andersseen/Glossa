@@ -261,7 +261,11 @@
     "testFailed": "Falló el deploy hook. Tus traducciones están guardadas.",
     "succeeded": "Correcto · HTTP {$status}",
     "httpFailed": "Falló el deploy hook · HTTP {$status}",
-    "testHttp": "Falló el deploy hook: respondió HTTP {$status}. Tus traducciones están guardadas."
+    "testHttp": "Falló el deploy hook: respondió HTTP {$status}. Tus traducciones están guardadas.",
+    "unpublished": "Hay cambios sin publicar",
+    "unpublishedHint": "La web no se ha vuelto a compilar desde el último cambio de textos. Glossa lanza la compilación unos 20 segundos después del último cambio; si este aviso sigue aquí, lánzala tú.",
+    "unpublishedDisabled": "El hook está desactivado, así que Glossa no compilará la web por su cuenta. Puedes lanzar tú la compilación.",
+    "buildNow": "Compilar ahora"
   },
   "settings": {
     "title": "Ajustes del proyecto",

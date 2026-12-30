@@ -12,6 +12,7 @@ import { LmnArrowRightEndOnRectangleIcon } from 'lumen-icons/arrow-right-end-on-
 import { LmnShieldCheckIcon } from 'lumen-icons/shield-check';
 
 import { i18n } from '../i18n/i18n';
+import { usePageTitle } from '../layout/page-title';
 import { AuthClient } from '../auth/auth-client';
 import { UiButton } from '../ui/button';
 import { UiError, UiFormField, UiLabel } from '../ui/form-field';
@@ -148,6 +149,10 @@ export default class SigninPage {
   protected readonly valid = computed(
     () => this.email().trim().length > 0 && this.password().length > 0,
   );
+
+  constructor() {
+    usePageTitle(() => this.t('signin.title'));
+  }
 
   protected continueWithDevAuth(): void {
     this.ssoRedirecting.set(true);

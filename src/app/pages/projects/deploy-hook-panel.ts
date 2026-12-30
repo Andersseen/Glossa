@@ -5,9 +5,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 
@@ -41,6 +43,7 @@ type DeployHookView =
       lastSuccessAt: string | null;
       lastStatusCode: number | null;
       lastError: DeployHookFailure | null;
+      unpublishedChanges: boolean;
     };
 
 type ConfiguredHook = Extract<DeployHookView, { configured: true }>;
@@ -58,6 +61,10 @@ type TestState =
   | { kind: 'testing' }
   | { kind: 'succeeded' }
   | { kind: 'failed'; message: string };
+
+/** While there are unpublished changes: how often to ask again, and how many times at most. */
+const REFRESH_MS = 10_000;
+const MAX_REFRESHES = 6;
 
 /**
  * Admin-only management of the project's static-site deploy hook (Cloudflare), shown inside the
@@ -111,6 +118,34 @@ type TestState =
                 }}
               </ui-badge>
             </div>
+
+            @if (hook.unpublishedChanges) {
+              <div
+                class="border-border bg-muted mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                data-testid="deploy-hook-unpublished"
+              >
+                <div class="min-w-0 flex-1 basis-60">
+                  <p class="text-sm font-medium" role="status">
+                    {{ t('hook.unpublished') }}
+                  </p>
+                  <p class="text-muted-foreground mt-1 text-xs">
+                    {{
+                      hook.enabled
+                        ? t('hook.unpublishedHint')
+                        : t('hook.unpublishedDisabled')
+                    }}
+                  </p>
+                </div>
+                <ui-button
+                  type="button"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="test()"
+                >
+                  {{ t('hook.buildNow') }}
+                </ui-button>
+              </div>
+            }
 
             <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
               <div class="sm:col-span-2">
@@ -334,6 +369,8 @@ export class DeployHookPanel {
   protected readonly apiErrors = injectApiErrors();
 
   readonly projectSlug = input.required<string>();
+  /** Whether the Delivery tab is the one on screen; its content exists before it is opened. */
+  readonly active = input(false);
 
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthClient);
@@ -359,6 +396,8 @@ export class DeployHookPanel {
   protected readonly updating = signal(false);
   protected readonly confirmingRemove = signal(false);
   protected readonly testState = signal<TestState>({ kind: 'idle' });
+
+  private refreshes = 0;
 
   protected readonly hookUrl = signal('');
   protected readonly formError = signal('');
@@ -395,6 +434,26 @@ export class DeployHookPanel {
   constructor() {
     // Browser-only, like `AccessTokensPanel`: this panel renders inside an async-loaded ancestor.
     afterNextRender(() => void this.load());
+
+    // Texts are edited in another tab of this same page: ask again each time this one is opened.
+    effect(() => {
+      if (this.active()) {
+        this.refreshes = 0;
+        void this.refresh();
+      }
+    });
+    // And while something is unpublished, until the automatic build has had time to start.
+    effect((onCleanup) => {
+      const hook = this.configuredHook();
+      if (!this.active() || !hook?.enabled || !hook.unpublishedChanges) return;
+      if (this.refreshes >= MAX_REFRESHES) return;
+
+      const timer = setTimeout(() => {
+        this.refreshes += 1;
+        void this.refresh();
+      }, REFRESH_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   private get endpoint(): string {
@@ -416,6 +475,23 @@ export class DeployHookPanel {
       this.loadError.set(this.t('hook.loadError'));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Brings the state up to date without a "loading" message, and never over an ongoing action. */
+  private async refresh(): Promise<void> {
+    const skip = () => !this.isAdmin() || this.loading() || this.busy();
+    if (untracked(skip)) return;
+
+    try {
+      const response = await firstValueFrom(
+        this.http.get<{ deployHook: DeployHookView }>(this.endpoint),
+      );
+      if (skip()) return;
+      this.hook.set(response.deployHook);
+      this.loadError.set('');
+    } catch {
+      // What is on screen stays; opening the tab again retries.
     }
   }
 

@@ -15,6 +15,7 @@ import { LmnDocumentTextIcon } from 'lumen-icons/document-text';
 import { firstValueFrom } from 'rxjs';
 
 import { i18n } from '../../i18n/i18n';
+import { usePageTitle } from '../../layout/page-title';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import { confirmLeavingUnsaved } from '../../layout/unsaved-changes';
@@ -270,6 +271,7 @@ export const routeMeta: RouteMeta = {
             <app-delivery-panel
               [projectSlug]="project.slug"
               [project]="project"
+              [active]="activeTab() === 'delivery'"
               (projectUpdated)="onProjectUpdated($event)"
             />
           </ui-tabs-content>
@@ -326,6 +328,7 @@ export default class ProjectDetailPage {
     ['admin', 'editor'].includes(this.auth.user()?.role ?? ''),
   );
 
+  private readonly slug = this.route.snapshot.paramMap.get('slug') ?? '';
   protected readonly activeTab = signal(
     readInitialTab(this.route.snapshot.queryParamMap.get('tab')),
   );
@@ -346,6 +349,8 @@ export default class ProjectDetailPage {
   protected readonly settingsOpened = signal(this.activeTab() === 'settings');
 
   constructor() {
+    usePageTitle(() => this.project()?.name ?? this.slug);
+
     // Not while rendering on the server: that request does not carry the session.
     afterNextRender(() => void this.load());
   }

@@ -171,6 +171,65 @@ test('admin configures, tests, toggles, replaces and removes a deploy hook witho
   expect(await api.json()).toEqual({ deployHook: { configured: false } });
 });
 
+test('Delivery says there are unpublished changes until a build is started', async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  const slug = `deploy-hook-pending-${Date.now()}`;
+  await page.request.post('/api/projects', {
+    headers: sameOriginHeaders(),
+    data: { name: 'Pending', slug, sourceLocale: 'en', locales: ['en'] },
+  });
+
+  // Answered in the browser, so that no Cloudflare build is ever requested.
+  const hook = {
+    configured: true,
+    provider: 'cloudflare',
+    enabled: true,
+    urlPreview: 'https://api.cloudflare.com/…/deploy_hooks/••••••C123',
+    lastAttemptAt: null as string | null,
+    lastSuccessAt: null as string | null,
+    lastStatusCode: null as number | null,
+    lastError: null,
+    unpublishedChanges: false,
+  };
+  await page.route(`**/api/projects/${slug}/deploy-hook`, (route) =>
+    route.fulfill({ json: { deployHook: hook } }),
+  );
+  await page.route(`**/api/projects/${slug}/deploy-hook/test`, (route) => {
+    const attemptedAt = new Date().toISOString();
+    Object.assign(hook, {
+      lastAttemptAt: attemptedAt,
+      lastSuccessAt: attemptedAt,
+      lastStatusCode: 200,
+      unpublishedChanges: false,
+    });
+    return route.fulfill({
+      json: { success: true, statusCode: 200, attemptedAt, deployHook: hook },
+    });
+  });
+
+  await page.goto(`/projects/${slug}`);
+  await waitForAngular(page);
+  await page.getByRole('tab', { name: 'Delivery' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Delivery' });
+  const notice = panel.getByText('There are unpublished changes');
+  await expect(panel.getByText('Configured · Enabled')).toBeVisible();
+  await expect(notice).toBeHidden();
+
+  // Something changes in another tab of the page: opening Delivery again shows it.
+  hook.unpublishedChanges = true;
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await page.getByRole('tab', { name: 'Delivery' }).click();
+  await expect(notice).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Build now' }).click();
+  await expect(notice).toBeHidden();
+  await expect(panel.getByTestId('deploy-hook-test-status')).toHaveText(
+    'Deployment triggered.',
+  );
+});
+
 test('deploy-hook management API rejects a non-admin', async ({ page }) => {
   await signInAsAdmin(page);
   const slug = `deploy-hook-auth-${Date.now()}`;

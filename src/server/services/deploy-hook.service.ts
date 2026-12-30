@@ -2,6 +2,8 @@ import { UniqueConstraintError } from '@forge-cms/runtime';
 
 import type { GlossaCmsRuntime } from '../cms/runtime';
 import {
+  hasUnpublishedChanges,
+  markChange,
   parseCloudflareDeployHookUrl,
   parseDeployHookProvider,
   toDeployHook,
@@ -147,7 +149,14 @@ export async function configureProjectDeployHook(
     provider,
     updatedAt: now,
     ...(enabled === undefined ? {} : { enabled }),
-    ...(url && url !== existing.url ? { url, ...CLEARED_DELIVERY_STATUS } : {}),
+    ...(url && url !== existing.url
+      ? {
+          url,
+          ...CLEARED_DELIVERY_STATUS,
+          // Without the last success, a change already published would look unpublished.
+          ...(hasUnpublishedChanges(existing) ? {} : { pendingChange: null }),
+        }
+      : {}),
   });
 
   return getProjectDeployHookView(cms, project);
@@ -199,7 +208,8 @@ export async function testProjectDeployHook(
  * The automatic path, run once per successful logical content change. Changes close together become
  * one build: each leaves its mark on the hook, waits, and only the one whose mark is still there
  * announces them all. The mark lives in the database because every request may run on a different
- * Cloudflare instance.
+ * Cloudflare instance, and stays there: a later successful delivery is what makes it published. A
+ * disabled hook is not called, but remembers that something changed.
  */
 export async function announceProjectChange(
   cms: GlossaCmsRuntime,
@@ -212,19 +222,24 @@ export async function announceProjectChange(
     return { status: 'skipped', reason: 'not_configured' };
   }
 
+  const change = markChange(options.now?.() ?? new Date());
+  await updateHook(cms, hook.id, { pendingChange: change });
+
   if (!hook.enabled) {
     return { status: 'skipped', reason: 'disabled' };
   }
 
-  const change = crypto.randomUUID();
-  await updateHook(cms, hook.id, { pendingChange: change });
   await new Promise((resolve) =>
     setTimeout(resolve, options.quietMs ?? DEPLOY_HOOK_QUIET_MS),
   );
 
   const latest = await findDeployHook(cms, project.id);
 
-  if (latest && latest.pendingChange !== change) {
+  // A newer change will announce this one too, or an admin already started the build by hand.
+  if (
+    latest &&
+    (latest.pendingChange !== change || !hasUnpublishedChanges(latest))
+  ) {
     return { status: 'skipped', reason: 'superseded' };
   }
 

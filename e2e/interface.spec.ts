@@ -39,6 +39,49 @@ test('the chosen language survives a reload and is already in the server HTML', 
   expect(await signIn.text()).toContain('<html lang="uk"');
 });
 
+test('without a chosen language, the sign-in page uses the one the browser asks for', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ locale: 'es-ES' });
+  const page = await context.newPage();
+
+  const response = await page.goto('/signin');
+  expect(await response?.text()).toContain('<html lang="es"');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Iniciar sesión',
+  );
+  // Hydrating must not go back to the default language.
+  await page.waitForLoadState('load');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+
+  // What the person chose always wins over the browser.
+  await useLocale(page, 'uk');
+  await page.goto('/signin');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+  await context.close();
+});
+
+test('every page names itself in the browser tab', async ({ page }) => {
+  await page.goto('/signin');
+  await expect(page).toHaveTitle('Sign in · Glossa');
+
+  const slug = await createProject(page, 'titles');
+  await page.goto('/projects');
+  await expect(page).toHaveTitle('Projects · Glossa');
+  await page.goto('/projects/new');
+  await expect(page).toHaveTitle('New project · Glossa');
+  await page.goto(`/projects/${slug}`);
+  await expect(page).toHaveTitle('Interface Project · Glossa');
+  await page.goto(`/projects/${slug}/catalogs/es`);
+  await expect(page).toHaveTitle('es · Interface Project · Glossa');
+  await page.goto('/nothing/here');
+  await expect(page).toHaveTitle('Page not found · Glossa');
+
+  await useLocale(page, 'es');
+  await page.goto('/projects');
+  await expect(page).toHaveTitle('Proyectos · Glossa');
+});
+
 for (const locale of ['en', 'es', 'uk']) {
   test(`no page is wider than a 360 px phone (${locale})`, async ({ page }) => {
     const slug = await createProject(page, `narrow-${locale}`);
@@ -94,6 +137,25 @@ test('every project tab can be reached on a phone', async ({ page }) => {
   await page.goto(`/projects/${slug}?tab=settings`);
   await waitForAngular(page);
   await expect(settings).toBeInViewport({ ratio: 1 });
+});
+
+test('on a phone the tab bar shows on which side there are more tabs', async ({
+  page,
+}) => {
+  const slug = await createProject(page, 'phone-tabs-hint');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/projects/${slug}`);
+  await waitForAngular(page);
+
+  const list = page.getByRole('tablist');
+  await expect(list).toHaveAttribute('data-more', 'end');
+  await list.evaluate((bar) => (bar.scrollLeft = 20));
+  await expect(list).toHaveAttribute('data-more', 'both');
+  await list.evaluate((bar) => (bar.scrollLeft = bar.scrollWidth));
+  await expect(list).toHaveAttribute('data-more', 'start');
+
+  await page.setViewportSize({ width: 1280, height: 740 });
+  await expect(list).not.toHaveAttribute('data-more');
 });
 
 test('tapping a key on a phone goes to its editor', async ({ page }) => {

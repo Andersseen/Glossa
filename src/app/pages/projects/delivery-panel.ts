@@ -141,7 +141,7 @@ type UrlRow = {
       </div>
     </section>
 
-    <app-deploy-hook-panel [projectSlug]="projectSlug()" />
+    <app-deploy-hook-panel [projectSlug]="projectSlug()" [active]="active()" />
 
     <section class="mt-10">
       <h2 class="text-sm font-semibold">{{ t('delivery.mcp') }}</h2>
@@ -199,6 +199,8 @@ export class DeliveryPanel {
   protected readonly apiErrors = injectApiErrors();
 
   readonly projectSlug = input.required<string>();
+  /** Whether this tab is the one on screen. */
+  readonly active = input(false);
   readonly project = input.required<DeliveryProject>();
   readonly projectUpdated = output<DeliveryProject>();
 

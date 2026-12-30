@@ -261,7 +261,11 @@
     "testFailed": "Deploy hook failed. Your translations were saved normally.",
     "succeeded": "Succeeded · HTTP {$status}",
     "httpFailed": "Deploy hook failed · HTTP {$status}",
-    "testHttp": "Deploy hook failed. The deploy hook returned HTTP {$status}. Your translations were saved normally."
+    "testHttp": "Deploy hook failed. The deploy hook returned HTTP {$status}. Your translations were saved normally.",
+    "unpublished": "There are unpublished changes",
+    "unpublishedHint": "The site has not been rebuilt since the last translation change. Glossa starts the build about 20 seconds after the last change; if this message stays, start it yourself.",
+    "unpublishedDisabled": "The hook is disabled, so Glossa will not rebuild the site on its own. You can start the build yourself.",
+    "buildNow": "Build now"
   },
   "settings": {
     "title": "Project settings",

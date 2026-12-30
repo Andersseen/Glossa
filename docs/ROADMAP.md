@@ -9,7 +9,8 @@ What is done and what may come next. The details of what runs today are in [STAT
 - **0.3 Translation editor and completeness.** Key-by-key editing in every locale, rename and delete,
   missing keys, analysis, import.
 - **0.4 Project API and tokens.** Project access tokens, the machine API, MCP, public delivery.
-- **0.5 Use by real projects.** Volt UI, Volt UI Recipes and `my-blog` read their texts from Glossa.
+- **0.5 Use by real projects.** Volt UI, Volt UI Recipes, Etyma's site and `my-blog` read their
+  texts from Glossa.
   Deploy hooks for static sites, simultaneous writes that lose nothing, change history with restore,
   export, sign-in limits, and an interface in English, Spanish and Ukrainian.
 
