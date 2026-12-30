@@ -7,6 +7,7 @@ import { collections, type GlossaCmsRuntime } from '../cms/runtime';
 import { DeployHookValidationError } from '../domain/deploy-hook';
 import { saveCatalog } from '../testing/save-catalog';
 import {
+  announceProjectChange,
   configureProjectDeployHook,
   deliverDeployHook,
   DeployHookNotFoundError,
@@ -421,6 +422,128 @@ describe('testProjectDeployHook', () => {
       error: 'http_error',
     });
     expect(JSON.stringify(result)).not.toContain(SECRET);
+  });
+});
+
+describe('changes not published yet', () => {
+  /** A clock that moves one second each time it is read, so no two moments are the same. */
+  function clock() {
+    let ms = Date.parse('2026-12-30T10:00:00.000Z');
+    return () => new Date((ms += 1000));
+  }
+
+  async function unpublished(
+    cms: GlossaCmsRuntime,
+    project: { id: string },
+  ): Promise<boolean | undefined> {
+    const view = await getProjectDeployHookView(cms, project);
+    return view.configured ? view.unpublishedChanges : undefined;
+  }
+
+  it('says so from the change until the build is started', async () => {
+    const { cms, project } = await setUp();
+    const now = clock();
+    await configureProjectDeployHook(cms, project, { url: HOOK_URL });
+    expect(await unpublished(cms, project)).toBe(false);
+
+    let duringDelivery: boolean | undefined;
+    await announceProjectChange(cms, project, {
+      now,
+      quietMs: 0,
+      fetch: async () => {
+        duringDelivery = await unpublished(cms, project);
+        return new Response(null, { status: 200 });
+      },
+    });
+
+    expect(duringDelivery).toBe(true);
+    expect(await unpublished(cms, project)).toBe(false);
+  });
+
+  it('keeps saying so when the hook fails, until a build is started by hand', async () => {
+    const { cms, project } = await setUp();
+    const now = clock();
+    await configureProjectDeployHook(cms, project, { url: HOOK_URL });
+
+    await announceProjectChange(cms, project, {
+      now,
+      quietMs: 0,
+      fetch: fetchReturning(500),
+    });
+    expect(await unpublished(cms, project)).toBe(true);
+
+    await testProjectDeployHook(cms, project, {
+      now,
+      fetch: fetchReturning(200),
+    });
+    expect(await unpublished(cms, project)).toBe(false);
+  });
+
+  it('a change made while the hook is being called is still unpublished', async () => {
+    const { cms, project } = await setUp();
+    const now = clock();
+    await configureProjectDeployHook(cms, project, { url: HOOK_URL });
+
+    await testProjectDeployHook(cms, project, {
+      now,
+      fetch: async () => {
+        await announceProjectChange(cms, project, {
+          now,
+          quietMs: 0,
+          fetch: fetchReturning(500),
+        });
+        return new Response(null, { status: 200 });
+      },
+    });
+
+    expect(await unpublished(cms, project)).toBe(true);
+  });
+
+  it('remembers what changed while the hook was disabled, without calling it', async () => {
+    const { cms, project } = await setUp();
+    const fetchImpl = fetchReturning(200);
+    await configureProjectDeployHook(cms, project, {
+      url: HOOK_URL,
+      enabled: false,
+    });
+
+    await expect(
+      announceProjectChange(cms, project, { quietMs: 0, fetch: fetchImpl }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'disabled' });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await unpublished(cms, project)).toBe(true);
+  });
+
+  it('replacing the URL does not turn published changes into unpublished ones', async () => {
+    const { cms, project } = await setUp();
+    const now = clock();
+    await configureProjectDeployHook(cms, project, { url: HOOK_URL });
+    await announceProjectChange(cms, project, {
+      now,
+      quietMs: 0,
+      fetch: fetchReturning(200),
+    });
+
+    await configureProjectDeployHook(cms, project, { url: OTHER_HOOK_URL });
+
+    expect(await unpublished(cms, project)).toBe(false);
+  });
+
+  it('does not count marks left by earlier versions, which were never removed', async () => {
+    const { cms, project } = await setUp();
+    await configureProjectDeployHook(cms, project, { url: HOOK_URL });
+    const hook = await cms.findOne({
+      collection: 'deploy_hooks',
+      where: { project: project.id },
+    });
+    await cms.update({
+      collection: 'deploy_hooks',
+      id: String(hook!.id),
+      data: { pendingChange: crypto.randomUUID() },
+    });
+
+    expect(await unpublished(cms, project)).toBe(false);
   });
 });
 

@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { injectApiErrors } from '../../i18n/api-error';
 import { i18n } from '../../i18n/i18n';
+import { usePageTitle } from '../../layout/page-title';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import {
@@ -347,6 +348,8 @@ export default class CatalogEditorPage {
   );
 
   constructor() {
+    usePageTitle(() => `${this.locale} · ${this.project()?.name ?? this.slug}`);
+
     watchUnsavedChanges(this.dirty);
     // Not while rendering on the server: that request does not carry the session.
     afterNextRender(() => void this.loadAuthAndCatalog());

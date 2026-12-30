@@ -15,6 +15,7 @@ import { LmnPlusIcon } from 'lumen-icons/plus';
 import { firstValueFrom } from 'rxjs';
 
 import { i18n } from '../../i18n/i18n';
+import { usePageTitle } from '../../layout/page-title';
 import { AuthClient } from '../../auth/auth-client';
 import { AppShell } from '../../layout/app-shell';
 import { EmptyState } from '../../layout/empty-state';
@@ -208,6 +209,8 @@ export default class ProjectsIndexPage {
   );
 
   constructor() {
+    usePageTitle(() => this.t('nav.projects'));
+
     // Not while rendering on the server: that request does not carry the session.
     afterNextRender(() => void this.load());
 

@@ -7,7 +7,8 @@ through a project-scoped remote MCP server, authenticated with the same access t
 machine catalog API. All three read and write the same catalogs, so there is no publish or
 synchronization step between them.
 
-Glossa is in production and serves the texts of Volt UI, Volt UI Recipes and `my-blog`. It has
+Glossa is in production and serves the texts of Volt UI, Volt UI Recipes, Etyma's site and
+`my-blog`. It has
 authenticated project CRUD, project locale configuration, the human translation workspace
 (create/edit/rename/delete a key), raw JSON catalog editing as an advanced escape hatch,
 existing-catalog import for onboarding, editable project settings (including correcting the
@@ -56,10 +57,10 @@ glue itself. See `docs/MCP.md` for the full tool list.
 
 A **static** consumer, such as an Astro SSG site, reads those URLs at build time, so a Glossa edit
 only reaches it after a rebuild. A project admin can save a **Cloudflare deploy hook** under
-**Delivery → Static site rebuild**. Glossa then POSTs to it in the background once per successful
-translation change: a workspace edit, key rename/delete, import, raw catalog save/delete, Machine
-`PUT`, MCP write, or a source-locale/locales change. A multi-locale operation triggers exactly one
-build. The hook URL is a secret: it is shown masked after saving and never returned. A failing
+**Delivery → Static site rebuild**. Glossa then POSTs to it in the background about 20 seconds
+after the last translation change, whichever way it was made, so changes close together share one
+build. If that build could not be started, the same panel says **There are unpublished changes** and
+offers **Build now**. The hook URL is a secret: it is shown masked after saving and never returned. A failing
 hook never fails the translation change. See `docs/DEPLOY_HOOKS.md`.
 
 ## Editing translations

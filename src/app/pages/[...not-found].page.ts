@@ -4,6 +4,7 @@ import { injectResponse } from '@analogjs/router/tokens';
 import { injectT } from '@etyma/angular';
 
 import { i18n } from '../i18n/i18n';
+import { usePageTitle } from '../layout/page-title';
 import { buttonVariants } from '../ui/button/variants';
 
 @Component({
@@ -34,6 +35,8 @@ export default class NotFoundPage {
   protected readonly linkClass = buttonVariants({ variant: 'solid' });
 
   constructor() {
+    usePageTitle(() => this.t('notFound.title'));
+
     // Present only while rendering on the server, which is what answers the browser's request.
     const response = injectResponse();
     if (response) response.statusCode = 404;

@@ -29,7 +29,7 @@ export const deployHooksCollection = defineCollection({
     lastSuccessAt: defineField.text(),
     lastStatusCode: defineField.number(),
     lastError: defineField.text(),
-    /** Id of the newest change still waiting to be announced (see `announceProjectChange`). */
+    /** Date and id of the newest change (see `markChange` and `announceProjectChange`). */
     pendingChange: defineField.text(),
   },
   access: { read: [], create: [], update: [], delete: [] },
