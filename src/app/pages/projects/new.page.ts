@@ -1,6 +1,7 @@
 import { injectT } from '@etyma/angular';
 import { HttpClient } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -262,7 +263,8 @@ export default class ProjectNewPage {
   );
 
   constructor() {
-    void this.auth.loadCurrentUser();
+    // Not while rendering on the server: that request does not carry the session.
+    afterNextRender(() => void this.auth.loadCurrentUser());
   }
 
   protected setName(value: string): void {

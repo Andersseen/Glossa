@@ -1,6 +1,7 @@
 import { injectT } from '@etyma/angular';
 import { HttpClient } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -345,7 +346,8 @@ export default class ProjectDetailPage {
   protected readonly settingsOpened = signal(this.activeTab() === 'settings');
 
   constructor() {
-    void this.load();
+    // Not while rendering on the server: that request does not carry the session.
+    afterNextRender(() => void this.load());
   }
 
   protected readonly exportLinkClass = buttonVariants({
