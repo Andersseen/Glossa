@@ -1,6 +1,7 @@
 import { injectT } from '@etyma/angular';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -347,7 +348,8 @@ export default class CatalogEditorPage {
 
   constructor() {
     watchUnsavedChanges(this.dirty);
-    void this.loadAuthAndCatalog();
+    // Not while rendering on the server: that request does not carry the session.
+    afterNextRender(() => void this.loadAuthAndCatalog());
   }
 
   private async loadAuthAndCatalog(): Promise<void> {

@@ -208,7 +208,8 @@ export default class ProjectsIndexPage {
   );
 
   constructor() {
-    void this.load();
+    // Not while rendering on the server: that request does not carry the session.
+    afterNextRender(() => void this.load());
 
     // The confirmation is remembered in a signal; drop the query param so a refresh or a shared
     // link does not repeat a message about something that already happened.

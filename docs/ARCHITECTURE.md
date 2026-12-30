@@ -60,6 +60,10 @@ check never touches them. Linking (`/api/auth/sso/link`) requires a same-origin 
 signed-in user, whose id travels in the signed transaction cookie; the callback only links while
 that same user is still signed in, and an identity that belongs to another account is refused.
 
+**The server decides where a page request goes** (`src/server/http/page-access.ts`): `/` leads to
+`/projects` or `/signin`, and anything under `/projects` without a valid session leads to
+`/signin?redirect=…`, before any screen is drawn. Those answers are `private, no-store`.
+
 **Password sign-in is limited** (`src/server/services/signin-limits.service.ts`): five wrong
 passwords in a row on one account, or twenty from one address, and that account or address waits
 15 minutes (`429 TOO_MANY_ATTEMPTS` with `Retry-After`). Attempts are counted before the password
