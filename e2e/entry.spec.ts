@@ -93,6 +93,27 @@ test('the server decides, and no shared cache may keep its answer', async ({
 });
 
 /** Everything the page shows, from the first paint, across the documents it goes through. */
+test('a page whose session check fails says so instead of loading forever', async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  const slug = `no-connection-${Date.now()}`;
+  const created = await page.request.post('/api/projects', {
+    headers: { origin: 'http://127.0.0.1:5173' },
+    data: { name: 'Offline', slug, sourceLocale: 'en', locales: ['en'] },
+  });
+  expect(created.ok()).toBe(true);
+  // Only the browser's own request: the server checked the session already.
+  await page.route('**/api/auth/me', (route) => route.abort());
+
+  await page.goto('/projects');
+  await expect(page.getByText('Projects could not be loaded.')).toBeVisible();
+  await page.goto(`/projects/${slug}`);
+  await expect(page.getByText('Project could not be loaded.')).toBeVisible();
+  await page.goto(`/projects/${slug}/catalogs/en`);
+  await expect(page.getByText('Project could not be loaded.')).toBeVisible();
+});
+
 async function recordFrames(page: Page): Promise<Frame[]> {
   const frames: Frame[] = [];
   await page.exposeFunction('recordFrame', (path: string, text: string) => {
