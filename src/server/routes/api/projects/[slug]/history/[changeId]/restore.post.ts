@@ -8,7 +8,7 @@ import {
   sendHistoryError,
 } from '../../../../../../http/catalog-http';
 import { personAuthor } from '../../../../../../http/change-author';
-import { scheduleProjectDeployHook } from '../../../../../../http/deploy-hook-http';
+import { afterContentChange } from '../../../../../../http/content-change';
 import { getRuntimeForEvent } from '../../../../../../http/project-http';
 import { restoreCatalogChange } from '../../../../../../services/catalog-restore.service';
 
@@ -25,7 +25,7 @@ export default eventHandler(async (event) => {
     );
 
     if (result.restored) {
-      scheduleProjectDeployHook(event, cms, { slug });
+      afterContentChange(event, cms, { slug });
     }
 
     return result;

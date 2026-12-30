@@ -4,7 +4,7 @@ import type { TextChange } from '../../domain/catalog-change';
 
 /**
  * The history of every catalog: one row per write, holding only the texts that write changed. Rows
- * are never edited, and go away with their project. Access is locked on the checked path (same as
+ * are never edited, and go away after a year or with their project. Access is locked on the checked path (same as
  * `deploy_hooks`): only `catalog-history.service.ts` touches it.
  */
 export const catalogChangesCollection = defineCollection({

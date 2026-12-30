@@ -26,7 +26,11 @@ import {
 import type { CatalogHistoryPage } from './catalog-history.service';
 import { getCatalog } from './catalog.service';
 import { createProjectToken } from './project-token.service';
-import { createProject, deleteProject } from './project.service';
+import {
+  createProject,
+  deleteProject,
+  getProjectBySlug,
+} from './project.service';
 
 /**
  * Through the real routes, against the D1 engine Wrangler runs locally. Its round trips take several
@@ -503,6 +507,40 @@ describe('catalog history', { timeout: 30_000 }, () => {
       },
     });
   }
+
+  it('keeps a year of history: a change clears what is older, in its own project only', async () => {
+    const daysAgo = (days: number) =>
+      new Date(Date.now() - days * 86_400_000).toISOString();
+    const dates = async (slug: string) =>
+      (await history(slug)).entries.map((entry) => entry.changedAt);
+    const addOld = async (slug: string, changedAt: string) => {
+      const project = await getProjectBySlug(cms, slug);
+      await cms.create({
+        collection: 'catalog_changes',
+        data: {
+          project: project.id,
+          locale: 'en',
+          changedAt,
+          changes: [{ path: ['a'], before: '0', after: '1' }],
+        },
+      });
+    };
+    const [expired, recent] = [daysAgo(366), daysAgo(364)];
+    for (const slug of ['one-year', 'other-year']) {
+      await setUp(slug);
+      await addOld(slug, expired);
+      await addOld(slug, recent);
+    }
+
+    await save('one-year', { a: '2' });
+
+    await vi.waitFor(
+      async () => expect(await dates('one-year')).not.toContain(expired),
+      { timeout: 10_000 },
+    );
+    expect(await dates('one-year')).toEqual([expect.any(String), recent]);
+    expect(await dates('other-year')).toEqual([recent, expired]);
+  });
 });
 
 type SendOptions = {

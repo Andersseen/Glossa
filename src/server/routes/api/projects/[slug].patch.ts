@@ -7,7 +7,7 @@ import {
   getRuntimeForEvent,
   sendProjectError,
 } from '../../../http/project-http';
-import { scheduleProjectDeployHook } from '../../../http/deploy-hook-http';
+import { afterContentChange } from '../../../http/content-change';
 
 export default eventHandler(async (event) => {
   try {
@@ -23,7 +23,7 @@ export default eventHandler(async (event) => {
     // name-only edit does not, and a `publicDelivery` toggle deliberately does not either: rebuilding
     // right after disabling delivery would just make the consumer's build fail.
     if (i18nStructureChanged) {
-      scheduleProjectDeployHook(event, cms, project);
+      afterContentChange(event, cms, project);
     }
 
     return {
