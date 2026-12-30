@@ -5,12 +5,11 @@ import { requireWriteUser } from '../../../../../../http/auth-http';
 import {
   getHistoryChangeId,
   getProjectSlug,
-  sendCatalogError,
+  sendHistoryError,
 } from '../../../../../../http/catalog-http';
 import { personAuthor } from '../../../../../../http/change-author';
 import { scheduleProjectDeployHook } from '../../../../../../http/deploy-hook-http';
 import { getRuntimeForEvent } from '../../../../../../http/project-http';
-import { CatalogChangeNotFoundError } from '../../../../../../services/catalog-history.service';
 import { restoreCatalogChange } from '../../../../../../services/catalog-restore.service';
 
 export default eventHandler(async (event) => {
@@ -31,11 +30,6 @@ export default eventHandler(async (event) => {
 
     return result;
   } catch (error) {
-    if (error instanceof CatalogChangeNotFoundError) {
-      setResponseStatus(event, 404);
-      return { error: { code: error.code, message: error.message } };
-    }
-
     // The old text cannot go back: its key is a group now, or the other way round.
     if (error instanceof InvalidTranslationKeyError) {
       setResponseStatus(event, 409);
@@ -48,6 +42,6 @@ export default eventHandler(async (event) => {
       };
     }
 
-    return sendCatalogError(event, error);
+    return sendHistoryError(event, error);
   }
 });

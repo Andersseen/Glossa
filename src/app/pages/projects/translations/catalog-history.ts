@@ -23,9 +23,6 @@ import type {
   CatalogHistoryResponse,
 } from './translation-workspace.types';
 
-/** An import can change a thousand texts; the first few say what the change was. */
-const VISIBLE_TEXTS = 5;
-
 /** Who changed which texts and when, newest first, with a way back for each change. */
 @Component({
   selector: 'app-catalog-history',
@@ -103,7 +100,7 @@ const VISIBLE_TEXTS = 5;
             </div>
 
             <ul class="mt-3 grid gap-3">
-              @for (change of visibleTexts(entry); track $index) {
+              @for (change of textsOf(entry); track $index) {
                 <li class="text-sm">
                   <p class="font-mono text-xs font-medium break-all">
                     {{ change.path.join('.') }}
@@ -147,10 +144,25 @@ const VISIBLE_TEXTS = 5;
                 </li>
               }
             </ul>
-            @if (hiddenCount(entry); as count) {
-              <p class="text-muted-foreground mt-3 text-xs">
-                {{ t('history.more', { count }) }}
-              </p>
+            @if (entry.total > entry.changes.length) {
+              <ui-button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="mt-3"
+                (click)="toggleTexts(entry)"
+              >
+                {{
+                  expanded().has(entry.id)
+                    ? t('history.showFewer')
+                    : t('history.showAll', { count: entry.total })
+                }}
+              </ui-button>
+              @if (expandError() === entry.id) {
+                <ui-error class="mt-2 block">
+                  {{ t('history.showAllError') }}
+                </ui-error>
+              }
             }
           </li>
         }
@@ -191,6 +203,12 @@ export class CatalogHistory implements OnInit {
   protected readonly restoreError = signal('');
   protected readonly notice = signal('');
 
+  /** All the texts of the changes opened in full, by change id. */
+  protected readonly expanded = signal<
+    ReadonlyMap<string, CatalogChange['changes']>
+  >(new Map());
+  protected readonly expandError = signal<string | null>(null);
+
   protected readonly localeName = localeDisplayName;
 
   ngOnInit(): void {
@@ -212,12 +230,32 @@ export class CatalogHistory implements OnInit {
     }).format(new Date(value));
   }
 
-  protected visibleTexts(entry: CatalogChange): CatalogChange['changes'] {
-    return entry.changes.slice(0, VISIBLE_TEXTS);
+  protected textsOf(entry: CatalogChange): CatalogChange['changes'] {
+    return this.expanded().get(entry.id) ?? entry.changes;
   }
 
-  protected hiddenCount(entry: CatalogChange): number {
-    return Math.max(0, entry.changes.length - VISIBLE_TEXTS);
+  protected async toggleTexts({ id }: CatalogChange): Promise<void> {
+    this.expandError.set(null);
+
+    if (this.expanded().has(id)) {
+      this.expanded.update(
+        (expanded) => new Map([...expanded].filter(([open]) => open !== id)),
+      );
+      return;
+    }
+
+    try {
+      const { change } = await firstValueFrom(
+        this.http.get<{ change: CatalogChange }>(
+          `${this.url()}/${encodeURIComponent(id)}`,
+        ),
+      );
+      this.expanded.update((expanded) =>
+        new Map(expanded).set(id, change.changes),
+      );
+    } catch {
+      this.expandError.set(id);
+    }
   }
 
   protected async load(page: number): Promise<void> {

@@ -9,6 +9,7 @@ import { randomBase64Url } from '../auth/encoding';
 import type { GlossaCmsRuntime } from '../cms/runtime';
 import { catalogsCollection } from '../cms/collections/catalogs';
 import {
+  assertCatalogFits,
   CatalogValidationError,
   DEFAULT_CATALOG_NAMESPACE,
   toCatalogRecord,
@@ -127,8 +128,11 @@ export async function saveCatalogWithPrecondition(
   const project = await resolveProject(cms, projectRef);
   assertLocaleConfigured(project.locales, locale);
 
+  const valid = validateCatalogContent(content);
+  assertCatalogFits(valid);
+
   const change: CatalogChange = {
-    content: validateCatalogContent(content),
+    content: valid,
     revision: generateRevision(),
     updatedAt: new Date().toISOString(),
   };

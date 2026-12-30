@@ -6,6 +6,7 @@ import {
 } from 'h3';
 
 import type { CatalogValidationError } from '../domain/catalog';
+import { CatalogChangeNotFoundError } from '../services/catalog-history.service';
 import {
   isCatalogServiceError,
   CatalogIdentityConflictError,
@@ -27,6 +28,19 @@ export function getCatalogLocale(event: H3Event): string {
 
 export function getHistoryChangeId(event: H3Event): string {
   return getPathSegmentAfter(event, 'history', 'Change id is required');
+}
+
+/** `sendCatalogError` for the routes that name one change of the history. */
+export function sendHistoryError(
+  event: H3Event,
+  error: unknown,
+): CatalogErrorBody {
+  if (error instanceof CatalogChangeNotFoundError) {
+    setResponseStatus(event, 404);
+    return { error: { code: error.code, message: error.message } };
+  }
+
+  return sendCatalogError(event, error);
 }
 
 export function sendCatalogError(

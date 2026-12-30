@@ -12,6 +12,7 @@ import deleteCatalogHandler from '../routes/api/projects/[slug]/catalogs/[locale
 import editorPutHandler from '../routes/api/projects/[slug]/catalogs/[locale].put';
 import importHandler from '../routes/api/projects/[slug]/catalogs/import.post';
 import restoreHandler from '../routes/api/projects/[slug]/history/[changeId]/restore.post';
+import changeHandler from '../routes/api/projects/[slug]/history/[changeId]/index.get';
 import historyHandler from '../routes/api/projects/[slug]/history/index.get';
 import deleteKeyHandler from '../routes/api/projects/[slug]/translations/delete.post';
 import patchHandler from '../routes/api/projects/[slug]/translations/index.patch';
@@ -390,6 +391,94 @@ describe('catalog history', { timeout: 30_000 }, () => {
     expect(await cms.count({ collection: 'catalog_changes' })).toBe(
       others - 21,
     );
+  });
+
+  it('lists a sample of each change and its size, and gives the rest on request', async () => {
+    const texts = (version: number, count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, n) => [
+          `section_key${n}`,
+          `A sentence of an ordinary length, number ${n}, version ${version}.`,
+        ]),
+      );
+    await setUp('imports');
+    for (let n = 1; n <= 20; n += 1) await save('imports', texts(n, 1500));
+
+    const page = await history('imports');
+    expect(page.entries).toHaveLength(20);
+    expect(page.entries[0]!.changes).toHaveLength(5);
+    expect(page.entries[0]!.total).toBe(1500);
+    expect(JSON.stringify(page).length).toBeLessThan(50_000);
+
+    const { id, changes } = page.entries[0]!;
+    const url = `/api/projects/imports/history/${id}`;
+    const full = await send(changeHandler, 'GET', url, { as: viewer });
+    expect(full.status).toBe(200);
+    expect(full.body.change).toMatchObject({ id, total: 1500 });
+    expect(full.body.change.changes).toHaveLength(1500);
+    expect(full.body.change.changes.slice(0, 5)).toEqual(changes);
+
+    await setUp('stranger');
+    const elsewhere = `/api/projects/stranger/history/${id}`;
+    expect((await send(changeHandler, 'GET', elsewhere)).status).toBe(404);
+    expect((await send(changeHandler, 'GET', url, { as: token })).status).toBe(
+      401,
+    );
+
+    await restore('imports', id);
+    expect((await getCatalog(cms, 'imports', 'en')).content).toEqual(
+      texts(19, 1500),
+    );
+  });
+
+  // D1 stores at most 2,000,000 bytes in a row: https://developers.cloudflare.com/d1/platform/limits/
+  it('records a change larger than a database row in several entries that restore it whole', async () => {
+    const texts = (letter: string) =>
+      Object.fromEntries(
+        Array.from({ length: 1000 }, (_, n) => [`k${n}`, letter.repeat(800)]),
+      );
+    await setUp('huge');
+    await save('huge', texts('é'));
+    await save('huge', texts('ñ'));
+
+    const { results } = await d1.db
+      .prepare(
+        'SELECT max(length(cast(changes AS blob))) AS size FROM catalog_changes',
+      )
+      .all<{ size: number }>();
+    expect(results[0]!.size).toBeLessThan(2_000_000);
+
+    const entries = (await history('huge')).entries.filter(
+      ({ previousRevision }) => previousRevision,
+    );
+    expect(entries.length).toBeGreaterThan(1);
+    expect(entries.reduce((sum, { total }) => sum + total, 0)).toBe(1000);
+
+    for (const { id } of entries) await restore('huge', id);
+    expect((await getCatalog(cms, 'huge', 'en')).content).toEqual(texts('é'));
+  });
+
+  it('refuses what the database cannot store with a clear error, and changes nothing', async () => {
+    await setUp('too-big');
+    await save('too-big', { a: '1' });
+    const attempt = async (content: unknown) =>
+      send(editorPutHandler, 'PUT', '/api/projects/too-big/catalogs/en', {
+        body: { content, expectedRevision: await revisionOf('too-big') },
+      });
+
+    const catalog = await attempt({ a: 'x'.repeat(2_000_000) });
+    expect(catalog.status).toBe(400);
+    expect(catalog.body.error.code).toBe('CATALOG_TOO_LARGE');
+    expect((await getCatalog(cms, 'too-big', 'en')).content).toEqual({
+      a: '1',
+    });
+
+    // Each version fits on its own, but one text cannot be split between two entries.
+    expect((await attempt({ a: 'x'.repeat(1_200_000) })).status).toBe(200);
+    const text = await attempt({ a: 'y'.repeat(1_200_000) });
+    expect(text.status).toBe(400);
+    expect(text.body.error.code).toBe('CATALOG_TOO_LARGE');
+    expect((await history('too-big')).entries).toHaveLength(2);
   });
 
   function callTool(name: string, args: object, revision: string) {

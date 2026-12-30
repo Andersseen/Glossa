@@ -21,10 +21,35 @@ export type StoredCatalogRecord = {
 };
 
 export class CatalogValidationError extends Error {
-  readonly code = 'CATALOG_VALIDATION_FAILED';
+  readonly code: 'CATALOG_VALIDATION_FAILED' | 'CATALOG_TOO_LARGE' =
+    'CATALOG_VALIDATION_FAILED';
 
   constructor(message: string) {
     super(message);
+  }
+}
+
+/** The database could not store it, so it is refused with a reason instead of failing there. */
+export class CatalogTooLargeError extends CatalogValidationError {
+  override readonly code = 'CATALOG_TOO_LARGE';
+}
+
+/**
+ * D1 stores at most 2,000,000 bytes in a row; the margin is for the other columns.
+ * https://developers.cloudflare.com/d1/platform/limits/
+ */
+const MAX_CATALOG_BYTES = 1_900_000;
+
+/** Bytes that a value takes in the database, where JSON is stored as UTF-8 text. */
+export function storedBytes(value: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+export function assertCatalogFits(content: CatalogContent): void {
+  if (storedBytes(content) > MAX_CATALOG_BYTES) {
+    throw new CatalogTooLargeError(
+      'The catalog is too large: one language can hold up to 1.9 MB.',
+    );
   }
 }
 

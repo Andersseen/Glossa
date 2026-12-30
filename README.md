@@ -99,6 +99,8 @@ person or an access token), when, and each text before and after. Every way of w
 because they all go through one function: the editors, import, rename and delete, the machine API and
 MCP. Only the changed texts are stored, and the history is deleted with its project.
 
+The list shows the first five texts of each change; **Show all** loads the rest.
+
 **Restore previous texts** puts the texts of one change back as they were, whatever they say now, and
 leaves every other text alone. It is itself a recorded change, so it can be undone too. Admins and
 editors can restore; viewers can only read. Changes made before this feature existed are not listed.

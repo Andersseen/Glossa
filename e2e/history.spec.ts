@@ -64,6 +64,39 @@ test('a mistake is found in the history and restored without leaving the page', 
   await expect(english).toHaveValue('Home');
 });
 
+test('a large change shows a few texts and the rest on request', async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  const slug = `history-large-${Date.now()}`;
+  const created = await page.request.post('/api/projects', {
+    headers: sameOriginHeaders(),
+    data: { name: 'Large', slug, sourceLocale: 'en', locales: ['en'] },
+  });
+  expect(created.status()).toBe(201);
+  await putCatalog(
+    page,
+    slug,
+    'en',
+    Object.fromEntries(
+      Array.from({ length: 12 }, (_, n) => [`key${n}`, `Text ${n}`]),
+    ),
+  );
+
+  await page.goto(`/projects/${slug}?tab=translations`);
+  await waitForAngular(page);
+  await page.getByRole('button', { name: 'History' }).click();
+  const texts = page.locator('app-catalog-history ol > li ul > li');
+  await expect(texts).toHaveCount(5);
+
+  await page.getByRole('button', { name: 'Show all 12 texts' }).click();
+  await expect(texts).toHaveCount(12);
+  await expect(texts.last()).toContainText('Text 11');
+
+  await page.getByRole('button', { name: 'Show fewer texts' }).click();
+  await expect(texts).toHaveCount(5);
+});
+
 async function putCatalog(
   page: Page,
   slug: string,

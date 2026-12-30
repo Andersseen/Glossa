@@ -409,7 +409,9 @@
     "before": "Before",
     "after": "After",
     "none": "Did not exist",
-    "more": ".input {$count :number}\n.match $count\none {{And {$count} more text}}\n* {{And {$count} more texts}}",
+    "showAll": "Show all {$count :number} texts",
+    "showFewer": "Show fewer texts",
+    "showAllError": "Could not load all the texts of this change.",
     "restore": "Restore previous texts",
     "restoring": "Restoring...",
     "restored": "Previous texts restored in {$locale}.",
@@ -419,6 +421,7 @@
     "notStored": "Deleted"
   },
   "serverErrors": {
+    "CATALOG_TOO_LARGE": "The text is too large to be stored.",
     "CATALOG_VALIDATION_FAILED": "The catalog content is not valid.",
     "CATALOG_NOT_FOUND": "Catalog not found",
     "CATALOG_LOCALE_NOT_CONFIGURED": "This locale is not configured for this project.",
