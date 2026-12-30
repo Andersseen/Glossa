@@ -51,7 +51,7 @@ test('an admin corrects the source locale of a project that has no catalogs yet'
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'saved' }),
+    page.getByRole('status').filter({ hasText: 'Settings saved.' }),
   ).toBeVisible();
 
   // Overview reflects the new source without a reload.
@@ -117,7 +117,7 @@ test('changing the source locale of a project with catalogs shows the impact and
   await expect(save).toBeEnabled();
   await save.click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'saved' }),
+    page.getByRole('status').filter({ hasText: 'Settings saved.' }),
   ).toBeVisible();
 
   // Catalog content is untouched and the workspace's canonical keys follow the new source.
@@ -178,7 +178,7 @@ test('a locale that already has a catalog cannot be removed from settings', asyn
   await page.getByRole('button', { name: 'Add locale' }).click();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'saved' }),
+    page.getByRole('status').filter({ hasText: 'Settings saved.' }),
   ).toBeVisible();
 
   const project = await page.request.get(`/api/projects/${slug}`);
@@ -287,7 +287,7 @@ test('a viewer sees read-only settings; an editor can edit them but cannot delet
   await page.getByLabel('Name', { exact: true }).fill('Renamed by editor');
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'saved' }),
+    page.getByRole('status').filter({ hasText: 'Settings saved.' }),
   ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Renamed by editor', level: 1 }),
